@@ -3,84 +3,123 @@ using System.Collections.Generic;
 
 public class PlanetBorderRenderer
 {
-    private MeshInstance3D _bordersMeshInstance;
-    private ShaderMaterial _borderMaterial;
-    private Color _borderColor;
+	private MeshInstance3D _bordersMeshInstance;
+	private ShaderMaterial _borderMaterial;
+	private Color _borderColor;
 
-    public PlanetBorderRenderer(Node parent)
-    {
-        _bordersMeshInstance      = new MeshInstance3D();
-        _bordersMeshInstance.Name = "BordersMesh";
-        parent.AddChild(_bordersMeshInstance);
-    }
+	private Tween _borderFadeTween;
+	private float _borderAlpha = 1f;
 
-    public void SetVisible(bool visible) => _bordersMeshInstance.Visible = visible;
+	public PlanetBorderRenderer(Node parent)
+	{
+		_bordersMeshInstance = new MeshInstance3D();
+		_bordersMeshInstance.Name = "BordersMesh";
+		parent.AddChild(_bordersMeshInstance);
+	}
 
-    public void BuildStaticBorders(NativeHexasphere hexasphere, ShaderMaterial planetMaterial)
-    {
-        var data = hexasphere.GetBorderData();
-        var positions = (Vector3[])data["positions"];
-        var tileLineCounts = (int[])data["tile_line_counts"];
+	public void SetVisible(bool visible, float duration = 0.25f)
+	{
+		if (_borderMaterial == null)
+		{
+			_bordersMeshInstance.Visible = visible;
+			return;
+		}
 
-        int tileCount = hexasphere.GetTileCount();
-        var vertPositions = new List<Vector3>();
-        var uv2 = new List<Vector2>();
-        var seenMidpoints = new HashSet<Vector3>();
+		_borderFadeTween?.Kill();
 
-        int idx = 0;
-        for (int i = 0; i < tileCount; i++)
-        {
-            int count = tileLineCounts[i];
-            var tileUV = new Vector2(i, 0f);
-            for (int j = 0; j < count; j += 2)
-            {
-                Vector3 p1 = positions[idx + j];
-                Vector3 p2 = positions[idx + j + 1];
-                Vector3 mid = (p1 + p2) * 0.5f;
-                if (seenMidpoints.Add(mid))
-                {
-                    vertPositions.Add(p1 * 1.0001f);
-                    vertPositions.Add(p2 * 1.0001f);
-                    uv2.Add(tileUV);
-                    uv2.Add(tileUV);
-                }
-            }
-            idx += count;
-        }
+		if (visible)
+			_bordersMeshInstance.Visible = true;
 
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertPositions.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = uv2.ToArray();
+		float targetAlpha = visible ? 1f : 0f;
 
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
+		_borderFadeTween = _bordersMeshInstance.CreateTween();
+		_borderFadeTween.TweenMethod(
+			Callable.From<float>(SetBorderAlpha),
+			_borderAlpha,
+			targetAlpha,
+			duration
+		);
 
-        var shader = GD.Load<Shader>("res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/hexasphere_borders.gdshader");
-        _borderMaterial = new ShaderMaterial();
-        _borderMaterial.Shader = shader;
+		if (!visible)
+		{
+			_borderFadeTween.TweenCallback(
+				Callable.From(() => _bordersMeshInstance.Visible = false)
+			);
+		}
+	}
 
-        _borderMaterial.SetShaderParameter("tile_colors",
-            planetMaterial.GetShaderParameter("tile_colors"));
-        _borderMaterial.SetShaderParameter("tile_count",
-            planetMaterial.GetShaderParameter("tile_count"));
-        _borderMaterial.SetShaderParameter("tex_width",
-            planetMaterial.GetShaderParameter("tex_width"));
-        _borderMaterial.SetShaderParameter("selected_idx", -1);
-        _borderMaterial.SetShaderParameter("border_color", _borderColor);
+	private void SetBorderAlpha(float alpha)
+	{
+		_borderAlpha = alpha;
+		_borderMaterial?.SetShaderParameter("border_alpha", alpha);
+	}
 
-        _bordersMeshInstance.Mesh             = mesh;
-        _bordersMeshInstance.MaterialOverride = _borderMaterial;
-    }
+	public void BuildStaticBorders(NativeHexasphere hexasphere, ShaderMaterial planetMaterial)
+	{
+		var data = hexasphere.GetBorderData();
+		var positions = (Vector3[])data["positions"];
+		var tileLineCounts = (int[])data["tile_line_counts"];
 
-    public void UpdateBorders(NativeHexasphere hexasphere, ICellData[] cellDatas, int selectedIdx = -1)
-    {
-        _borderMaterial?.SetShaderParameter("selected_idx", selectedIdx);
-    }
+		int tileCount = hexasphere.GetTileCount();
+		var vertPositions = new List<Vector3>();
+		var uv2 = new List<Vector2>();
+		var seenMidpoints = new HashSet<Vector3>();
 
-    public void SetBorderColor(Color color)
-    {
-        _borderColor = color;
-        _borderMaterial?.SetShaderParameter("border_color", color);
-    }
+		int idx = 0;
+		for (int i = 0; i < tileCount; i++)
+		{
+			int count = tileLineCounts[i];
+			var tileUV = new Vector2(i, 0f);
+
+			for (int j = 0; j < count; j += 2)
+			{
+				Vector3 p1 = positions[idx + j];
+				Vector3 p2 = positions[idx + j + 1];
+				Vector3 mid = (p1 + p2) * 0.5f;
+
+				if (seenMidpoints.Add(mid))
+				{
+					vertPositions.Add(p1 * 1.0001f);
+					vertPositions.Add(p2 * 1.0001f);
+					uv2.Add(tileUV);
+					uv2.Add(tileUV);
+				}
+			}
+
+			idx += count;
+		}
+
+		var arrays = new Godot.Collections.Array();
+		arrays.Resize((int)Mesh.ArrayType.Max);
+		arrays[(int)Mesh.ArrayType.Vertex] = vertPositions.ToArray();
+		arrays[(int)Mesh.ArrayType.TexUV2] = uv2.ToArray();
+
+		var mesh = new ArrayMesh();
+		mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
+
+		var shader = GD.Load<Shader>("res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/hexasphere_borders.gdshader");
+		_borderMaterial = new ShaderMaterial();
+		_borderMaterial.Shader = shader;
+
+		_borderMaterial.SetShaderParameter("tile_colors", planetMaterial.GetShaderParameter("tile_colors"));
+		_borderMaterial.SetShaderParameter("tile_count", planetMaterial.GetShaderParameter("tile_count"));
+		_borderMaterial.SetShaderParameter("tex_width", planetMaterial.GetShaderParameter("tex_width"));
+		_borderMaterial.SetShaderParameter("selected_idx", -1);
+		_borderMaterial.SetShaderParameter("border_color", _borderColor);
+		_borderMaterial.SetShaderParameter("border_alpha", _borderAlpha);
+
+		_bordersMeshInstance.Mesh = mesh;
+		_bordersMeshInstance.MaterialOverride = _borderMaterial;
+	}
+
+	public void UpdateBorders(NativeHexasphere hexasphere, ICellData[] cellDatas, int selectedIdx = -1)
+	{
+		_borderMaterial?.SetShaderParameter("selected_idx", selectedIdx);
+	}
+
+	public void SetBorderColor(Color color)
+	{
+		_borderColor = color;
+		_borderMaterial?.SetShaderParameter("border_color", color);
+	}
 }

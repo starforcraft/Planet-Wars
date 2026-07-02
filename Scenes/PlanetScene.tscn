@@ -4,23 +4,43 @@
 [ext_resource type="Script" uid="uid://cnmkbdnjx6ex6" path="res://Scripts/Planet/Planet.cs" id="2_plddh"]
 [ext_resource type="Script" uid="uid://p67f4cnfv7bh" path="res://Scripts/Planet/PlanetVisualController.cs" id="3_xjbt8"]
 
-[node name="MainScene" type="Node2D" unique_id=885381581]
+[node name="PlanetScene" type="Node2D" unique_id=885381581]
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1184641347]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1184641347 node_paths=PackedStringArray("Hexasphere")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14.09449)
 script = ExtResource("1_xjbt8")
-ZoomSpeed = 0.1
+ZoomSpeed = 0.2
 MinZoom = 11.0
 MaxZoom = 40.0
+BorderActivationRange = 15.0
+Hexasphere = NodePath("../Hexasphere")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=297739808]
 
 [node name="Hexasphere" type="Node3D" parent="." unique_id=713916335]
 script = ExtResource("2_plddh")
 SubDivision = 100
-IsBordering = false
-BorderColor = Color(0.34117648, 0.34117648, 0.34117648, 0.03137255)
+BorderColor = Color(0.36078432, 0.36078432, 0.36078432, 1)
 metadata/_custom_type_script = "uid://b426dtntimedh"
 
 [node name="HexasphereVisual" type="Node" parent="Hexasphere" unique_id=1091702157]
 script = ExtResource("3_xjbt8")
+
+[node name="UI" type="Panel" parent="." unique_id=830301938]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Button" type="Button" parent="UI" unique_id=1858793867]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+offset_top = -8.0
+grow_horizontal = 0
+grow_vertical = 0

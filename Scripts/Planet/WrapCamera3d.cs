@@ -8,9 +8,13 @@ public partial class WrapCamera3d : Camera3D
 	[Export] public float MinZoom = 1.0f;
 	[Export] public float MaxZoom = 60.0f;
 
+	[Export] public float BorderActivationRange = 5.0f;
+	
 	[Export] public bool InvertHorizontal = false;
 	[Export] public bool InvertVertical = false;
-
+	
+	[Export] public Planet Hexasphere;
+	
 	private const float Epsilon = 0.000001f;
 
 	private bool _isDragging = false;
@@ -30,6 +34,7 @@ public partial class WrapCamera3d : Camera3D
 		LookAt(Vector3.Zero, Vector3.Up);
 		_cameraUp = Transform.Basis.Y.Normalized();
 
+		UpdateBorderState(startDist);
 		ApplyLookAt();
 	}
 
@@ -81,7 +86,9 @@ public partial class WrapCamera3d : Camera3D
 
 	private void SetDistance(float distance)
 	{
-		distance = Mathf.Clamp(distance, MinZoom, MaxZoom);
+		distance = Mathf.Clamp(distance, MinZoom, MaxZoom); //TODO: make Min take radius into account 
+
+		UpdateBorderState(distance);
 
 		Vector3 direction = Position.LengthSquared() > Epsilon
 			? Position.Normalized()
@@ -89,6 +96,16 @@ public partial class WrapCamera3d : Camera3D
 
 		Position = direction * distance;
 		ApplyLookAt();
+	}
+	
+	private void UpdateBorderState(float cameraDistance)
+	{
+		if (Hexasphere == null)
+			return;
+
+		bool shouldShowBorders = cameraDistance <= BorderActivationRange; //TODO: make Range take radius into account 
+
+		Hexasphere.SetBordersEnabled(shouldShowBorders);
 	}
 
 	private void ApplyLookAt()

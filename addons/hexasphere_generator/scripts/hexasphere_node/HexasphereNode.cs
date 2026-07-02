@@ -54,6 +54,19 @@ public partial class HexasphereNode : Node3D
 	public int TileCount => _cellDatas?.Length ?? 0;
 
 
+	public void SetBordersEnabled(bool enabled)
+	{
+		if (IsBordering == enabled)
+			return;
+
+		IsBordering = enabled;
+
+		if (!_planetReady || VisualController == null)
+			return;
+
+		VisualController.SetBorderVisible(enabled);
+	}
+	
 	virtual protected ICellData[] CreateCellData(NativeHexasphere hexasphere, int count)
 	{
 		return CreateCellData(count);
