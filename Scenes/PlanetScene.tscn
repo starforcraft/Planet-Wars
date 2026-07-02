@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://dkepks0xgft1g"]
+
+[ext_resource type="Script" uid="uid://chj4a2dkg6sph" path="res://addons/hexasphere_generator/scripts/example/Camera3d.cs" id="1_plddh"]
+[ext_resource type="Script" uid="uid://cnmkbdnjx6ex6" path="res://Scripts/Planet/Planet.cs" id="2_plddh"]
+[ext_resource type="Script" uid="uid://p67f4cnfv7bh" path="res://Scripts/Planet/PlanetVisualController.cs" id="3_xjbt8"]
+
+[node name="MainScene" type="Node2D" unique_id=885381581]
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1184641347]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14.09449)
+script = ExtResource("1_plddh")
+ZoomSpeed = 0.1
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=297739808]
+
+[node name="Hexasphere" type="Node3D" parent="." unique_id=713916335]
+script = ExtResource("2_plddh")
+SubDivision = 40
+metadata/_custom_type_script = "uid://b426dtntimedh"
+
+[node name="HexasphereVisual" type="Node" parent="Hexasphere" unique_id=1091702157]
+script = ExtResource("3_xjbt8")
