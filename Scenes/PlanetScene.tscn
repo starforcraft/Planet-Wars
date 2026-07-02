@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dkepks0xgft1g"]
 
-[ext_resource type="Script" uid="uid://chj4a2dkg6sph" path="res://addons/hexasphere_generator/scripts/example/Camera3d.cs" id="1_plddh"]
+[ext_resource type="Script" uid="uid://bkiyhi5vjn2pr" path="res://Scripts/Planet/WrapCamera3d.cs" id="1_xjbt8"]
 [ext_resource type="Script" uid="uid://cnmkbdnjx6ex6" path="res://Scripts/Planet/Planet.cs" id="2_plddh"]
 [ext_resource type="Script" uid="uid://p67f4cnfv7bh" path="res://Scripts/Planet/PlanetVisualController.cs" id="3_xjbt8"]
 
@@ -8,8 +8,10 @@
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1184641347]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14.09449)
-script = ExtResource("1_plddh")
+script = ExtResource("1_xjbt8")
 ZoomSpeed = 0.1
+MinZoom = 11.0
+MaxZoom = 40.0
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=297739808]
 
