@@ -8,13 +8,17 @@ public partial class WrapCamera3d : Camera3D
 	[Export] public float MinZoom = 1.0f;
 	[Export] public float MaxZoom = 60.0f;
 
-	[Export] public float BorderActivationRange = 5.0f;
-	
+	[Export] public float BorderActivationRange = 15.0f;
+
+	[Export] public float TiltDegrees = 15.0f;
+	[Export] public float TiltActivationRange = 15.0f;
+	[Export] public float TiltFullActivationRange = 13.0f;
+
 	[Export] public bool InvertHorizontal = false;
 	[Export] public bool InvertVertical = false;
-	
+
 	[Export] public Planet Hexasphere;
-	
+
 	private const float Epsilon = 0.000001f;
 
 	private bool _isDragging = false;
@@ -86,7 +90,7 @@ public partial class WrapCamera3d : Camera3D
 
 	private void SetDistance(float distance)
 	{
-		distance = Mathf.Clamp(distance, MinZoom, MaxZoom); //TODO: make Min take radius into account 
+		distance = Mathf.Clamp(distance, MinZoom, MaxZoom); //TODO: make Min take planet radius into account 
 
 		UpdateBorderState(distance);
 
@@ -97,7 +101,7 @@ public partial class WrapCamera3d : Camera3D
 		Position = direction * distance;
 		ApplyLookAt();
 	}
-	
+
 	private void UpdateBorderState(float cameraDistance)
 	{
 		if (Hexasphere == null)
@@ -127,5 +131,38 @@ public partial class WrapCamera3d : Camera3D
 		_cameraUp = _cameraUp.Normalized();
 
 		LookAt(Vector3.Zero, _cameraUp);
+
+		float cameraDistance = Position.Length();
+		float tiltAmount = GetSmoothTiltAmount(cameraDistance);
+
+		if (Mathf.Abs(tiltAmount) > Epsilon)
+		{
+			RotateObjectLocal(Vector3.Right, Mathf.DegToRad(tiltAmount));
+		}
+	}
+
+	private float GetSmoothTiltAmount(float cameraDistance)
+	{
+		// No tilt when farther than the activation range.
+		if (cameraDistance >= TiltActivationRange)
+			return 0.0f;
+
+		// Full tilt when closer than the full activation range.
+		if (cameraDistance <= TiltFullActivationRange)
+			return TiltDegrees;
+
+		float range = TiltActivationRange - TiltFullActivationRange;
+
+		if (range <= Epsilon)
+			return TiltDegrees;
+
+		// 0 at TiltActivationRange, 1 at TiltFullActivationRange.
+		float t = (TiltActivationRange - cameraDistance) / range;
+		t = Mathf.Clamp(t, 0.0f, 1.0f);
+
+		// Smoothstep easing: smoother than a linear fade.
+		t = t * t * (3.0f - 2.0f * t);
+
+		return TiltDegrees * t;
 	}
 }

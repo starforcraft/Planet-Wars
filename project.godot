@@ -13,6 +13,7 @@ config_version=5
 config/name="Planet Wars"
 run/main_scene="uid://dkepks0xgft1g"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+run/max_fps=140
 
 [display]
 
@@ -31,6 +32,14 @@ version_control/autoload_on_startup=true
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/hexasphere_generator/plugin.cfg")
+
+[file_customization]
+
+folder_colors={
+"res://Scenes/": "green",
+"res://Scripts/": "red",
+"res://Textures/": "purple"
+}
 
 [gui]
 

@@ -25,17 +25,17 @@ public partial class HexasphereNode : Node3D
 
 	[Export] public bool IsClickEnabled = true;
 	[Export] public bool IsClickVisualEnabled = true;
-	[Export] public Color ClickColor = Colors.Black;
+	[Export(PropertyHint.Range, "0.0, 1.0")] public float ClickDarkenStrength = 0.35f;
+	[Export] public Color ClickBorderColor = Colors.Gold;
 
 
 	[Export] public bool IsHoverEnabled = true;
 	[Export] public bool IsHoverVisualEnabled = true;
-	[Export] public Color HoverColor = Colors.Red;
+	[Export] public Color HoverBorderColor = Colors.White;
 
 
 	[ExportGroup("use it if HexSize =1f and u need borders")] [Export]
 	public bool IsBordering = true;
-
 	[Export] public Color BorderColor = Colors.White;
 
 
@@ -67,12 +67,12 @@ public partial class HexasphereNode : Node3D
 		VisualController.SetBorderVisible(enabled);
 	}
 	
-	virtual protected ICellData[] CreateCellData(NativeHexasphere hexasphere, int count)
+	protected virtual ICellData[] CreateCellData(NativeHexasphere hexasphere, int count)
 	{
 		return CreateCellData(count);
 	}
 	
-	virtual protected ICellData[] CreateCellData(int count)
+	protected virtual ICellData[] CreateCellData(int count)
 	{
 		var rng = new RandomNumberGenerator();
 		rng.Randomize();
@@ -101,7 +101,7 @@ public partial class HexasphereNode : Node3D
 		Task.Run(GeneratePlanetAsync);
 	}
 
-	virtual protected void GeneratePlanetAsync()
+	protected virtual void GeneratePlanetAsync()
 	{
 		var hexasphere = new NativeHexasphere();
 		hexasphere.Generate(PlanetRadius, SubDivision, HexSize);
@@ -121,7 +121,7 @@ public partial class HexasphereNode : Node3D
 		CallDeferred(MethodName.FinalizePlanet);
 	}
 
-	virtual protected void FinalizePlanet()
+	protected virtual void FinalizePlanet()
 	{
 		_cellDatas = _pendingCellDatas;
 		VisualController.SetNativeHexasphere(_pendingHexasphere);
@@ -138,7 +138,7 @@ public partial class HexasphereNode : Node3D
 		VisualController.ShaderReady += OnShaderReady;
 	}
 
-	virtual protected void OnShaderReady()
+	protected virtual void OnShaderReady()
 	{
 		VisualController.ShaderReady -= OnShaderReady;
 		VisualController.Draw(_cellDatas);
@@ -167,16 +167,16 @@ public partial class HexasphereNode : Node3D
 
 					EmitSignal(SignalName.TileClicked, idx, (Vector3)result["position"]);
 					VisualController.Draw(_cellDatas,
-						IsClickVisualEnabled ? ClickColor : null, _selectedTileIndex,
-						IsHoverVisualEnabled ? HoverColor : null, _hoveredTileIndex);
+						IsClickVisualEnabled ? ClickDarkenStrength : null, IsClickVisualEnabled ? ClickBorderColor : null, _selectedTileIndex,
+						IsHoverVisualEnabled ? HoverBorderColor : null, _hoveredTileIndex);
 				}
 				else
 				{
 					_selectedTileIndex = -1;
 					EmitSignal(SignalName.TileDeselected);
 					VisualController.Draw(_cellDatas,
-						ClickColor, -1,
-						IsHoverVisualEnabled ? HoverColor : null, _hoveredTileIndex);
+						ClickDarkenStrength, ClickBorderColor, -1,
+						IsHoverVisualEnabled ? HoverBorderColor : null, _hoveredTileIndex);
 				}
 			}
 			else
@@ -184,8 +184,8 @@ public partial class HexasphereNode : Node3D
 				_selectedTileIndex = -1;
 				EmitSignal(SignalName.TileDeselected);
 				VisualController.Draw(_cellDatas,
-					ClickColor, -1,
-					IsHoverVisualEnabled ? HoverColor : null, _hoveredTileIndex);
+					ClickDarkenStrength, ClickBorderColor, -1,
+					IsHoverVisualEnabled ? HoverBorderColor : null, _hoveredTileIndex);
 			}
 		}
 
@@ -211,13 +211,13 @@ public partial class HexasphereNode : Node3D
 				_hoveredTileIndex = newHover;
 				EmitSignal(SignalName.TileHovered, newHover);
 				VisualController.Draw(_cellDatas,
-					IsClickVisualEnabled ? ClickColor : null, _selectedTileIndex,
-					IsHoverVisualEnabled ? HoverColor : null, _hoveredTileIndex);
+					IsClickVisualEnabled ? ClickDarkenStrength : null, IsClickVisualEnabled ? ClickBorderColor : null, _selectedTileIndex,
+					IsHoverVisualEnabled ? HoverBorderColor : null, _hoveredTileIndex);
 			}
 		}
 	}
 
-	virtual protected void BuildSpatialIndex(NativeHexasphere hexasphere)
+	protected virtual void BuildSpatialIndex(NativeHexasphere hexasphere)
 	{
 		int count = hexasphere.GetTileCount();
 		_tileDirs = new Vector3[count];
@@ -229,7 +229,7 @@ public partial class HexasphereNode : Node3D
 		}
 	}
 
-	virtual protected int FindTileIndexByDirection(Vector3 direction)
+	protected virtual int FindTileIndexByDirection(Vector3 direction)
 	{
 		if (_tileDirs == null) return -1;
 

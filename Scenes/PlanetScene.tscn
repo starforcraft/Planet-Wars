@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://cnmkbdnjx6ex6" path="res://Scripts/Planet/Planet.cs" id="2_plddh"]
 [ext_resource type="Script" uid="uid://p67f4cnfv7bh" path="res://Scripts/Planet/PlanetVisualController.cs" id="3_xjbt8"]
 [ext_resource type="Texture2D" uid="uid://djhk2w7d80n67" path="res://Textures/Skybox/blue_nebulae_1.png" id="4_8nvyy"]
+[ext_resource type="PackedScene" uid="uid://c6d5y61lwtnbc" path="res://Scenes/UIScene.tscn" id="5_mbfan"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_8nvyy"]
 panorama = ExtResource("4_8nvyy")
@@ -17,23 +18,27 @@ sky = SubResource("Sky_xjbt8")
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_7gggp"]
 
-[node name="PlanetScene" type="Node2D" unique_id=885381581]
+[node name="PlanetScene" type="Node3D" unique_id=599752420]
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1184641347 node_paths=PackedStringArray("Hexasphere")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14.09449)
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 0, 0, 14.09449)
+current = true
 script = ExtResource("1_xjbt8")
 ZoomSpeed = 0.2
 MinZoom = 11.0
 MaxZoom = 40.0
-BorderActivationRange = 15.0
+TiltDegrees = 20.0
+TiltFullActivationRange = 13.5
 Hexasphere = NodePath("../Hexasphere")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=297739808]
 
 [node name="Hexasphere" type="Node3D" parent="." unique_id=713916335]
+visible = false
 script = ExtResource("2_plddh")
 SubDivision = 100
-BorderColor = Color(0.36078432, 0.36078432, 0.36078432, 1)
+ClickDarkenStrength = 0.0
+BorderColor = Color(0.36078432, 0.36078432, 0.36078432, 0.27450982)
 metadata/_custom_type_script = "uid://b426dtntimedh"
 
 [node name="HexasphereVisual" type="Node" parent="Hexasphere" unique_id=1091702157]
@@ -42,3 +47,7 @@ script = ExtResource("3_xjbt8")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1988781467]
 environment = SubResource("Environment_8h1ea")
 camera_attributes = SubResource("CameraAttributesPractical_7gggp")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=376249961]
+
+[node name="UI" parent="CanvasLayer" unique_id=882047748 instance=ExtResource("5_mbfan")]

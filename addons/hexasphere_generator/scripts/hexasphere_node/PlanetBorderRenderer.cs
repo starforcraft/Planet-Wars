@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using System.Collections.Generic;
 
@@ -58,35 +59,53 @@ public class PlanetBorderRenderer
 	{
 		var data = hexasphere.GetBorderData();
 		var positions = (Vector3[])data["positions"];
-		var tileLineCounts = (int[])data["tile_line_counts"];
+		int[] tileLineCounts = (int[])data["tile_line_counts"];
 
 		int tileCount = hexasphere.GetTileCount();
-		var vertPositions = new List<Vector3>();
-		var uv2 = new List<Vector2>();
-		var seenMidpoints = new HashSet<Vector3>();
-
+		var edges = new Dictionary<EdgeKey, BorderEdge>();
 		int idx = 0;
-		for (int i = 0; i < tileCount; i++)
+
+		for (int tileIndex = 0; tileIndex < tileCount; tileIndex++)
 		{
-			int count = tileLineCounts[i];
-			var tileUV = new Vector2(i, 0f);
+			int count = tileLineCounts[tileIndex];
 
 			for (int j = 0; j < count; j += 2)
 			{
 				Vector3 p1 = positions[idx + j];
 				Vector3 p2 = positions[idx + j + 1];
-				Vector3 mid = (p1 + p2) * 0.5f;
+				var key = new EdgeKey(p1, p2);
 
-				if (seenMidpoints.Add(mid))
+				if (edges.TryGetValue(key, out BorderEdge existing))
 				{
-					vertPositions.Add(p1 * 1.0001f);
-					vertPositions.Add(p2 * 1.0001f);
-					uv2.Add(tileUV);
-					uv2.Add(tileUV);
+					existing.TileB = tileIndex;
+					edges[key] = existing;
+				}
+				else
+				{
+					edges[key] = new BorderEdge {
+						P1 = p1,
+						P2 = p2,
+						TileA = tileIndex,
+						TileB = -2 // not using -1 because that's reserved for no hover
+					};
 				}
 			}
 
 			idx += count;
+		}
+
+		var vertPositions = new List<Vector3>();
+		var uv2 = new List<Vector2>();
+
+		foreach (BorderEdge edge in edges.Values)
+		{
+			Vector2 tilePair = new Vector2(edge.TileA, edge.TileB);
+
+			vertPositions.Add(edge.P1 * 1.0001f);
+			vertPositions.Add(edge.P2 * 1.0001f);
+
+			uv2.Add(tilePair);
+			uv2.Add(tilePair);
 		}
 
 		var arrays = new Godot.Collections.Array();
@@ -105,6 +124,7 @@ public class PlanetBorderRenderer
 		_borderMaterial.SetShaderParameter("tile_count", planetMaterial.GetShaderParameter("tile_count"));
 		_borderMaterial.SetShaderParameter("tex_width", planetMaterial.GetShaderParameter("tex_width"));
 		_borderMaterial.SetShaderParameter("selected_idx", -1);
+		_borderMaterial.SetShaderParameter("hover_idx", -1);
 		_borderMaterial.SetShaderParameter("border_color", _borderColor);
 		_borderMaterial.SetShaderParameter("border_alpha", _borderAlpha);
 
@@ -112,14 +132,114 @@ public class PlanetBorderRenderer
 		_bordersMeshInstance.MaterialOverride = _borderMaterial;
 	}
 
-	public void UpdateBorders(NativeHexasphere hexasphere, ICellData[] cellDatas, int selectedIdx = -1)
+	public void UpdateBorders(Color? hoverBorderColor = null, int hoverIdx = -1, Color? selectedBorderColor = null, int selectedIdx = -1)
 	{
 		_borderMaterial?.SetShaderParameter("selected_idx", selectedIdx);
+		_borderMaterial?.SetShaderParameter("hover_idx", hoverIdx);
+		if (hoverBorderColor != null)
+		{
+			_borderMaterial?.SetShaderParameter("hover_color",
+				new Vector4(hoverBorderColor.Value.R, hoverBorderColor.Value.G, hoverBorderColor.Value.B, hoverBorderColor.Value.A));
+		}
+		if (selectedBorderColor != null)
+		{
+			_borderMaterial?.SetShaderParameter("selected_color",
+				new Vector4(selectedBorderColor.Value.R, selectedBorderColor.Value.G, selectedBorderColor.Value.B, selectedBorderColor.Value.A));
+		}
 	}
 
 	public void SetBorderColor(Color color)
 	{
 		_borderColor = color;
 		_borderMaterial?.SetShaderParameter("border_color", color);
+	}
+
+	private struct BorderEdge
+	{
+		public Vector3 P1;
+		public Vector3 P2;
+		public int TileA;
+		public int TileB;
+	}
+
+	private readonly struct QuantizedVector3 : IEquatable<QuantizedVector3>
+	{
+		public readonly int X;
+		public readonly int Y;
+		public readonly int Z;
+
+		public QuantizedVector3(Vector3 v, float scale = 10000f)
+		{
+			X = Mathf.RoundToInt(v.X * scale);
+			Y = Mathf.RoundToInt(v.Y * scale);
+			Z = Mathf.RoundToInt(v.Z * scale);
+		}
+
+		public bool Equals(QuantizedVector3 other)
+		{
+			return X == other.X &&
+			       Y == other.Y &&
+			       Z == other.Z;
+		}
+
+		public override bool Equals(object obj)
+		{
+			return obj is QuantizedVector3 other && Equals(other);
+		}
+
+		public override int GetHashCode()
+		{
+			return HashCode.Combine(X, Y, Z);
+		}
+	}
+
+	private readonly struct EdgeKey : IEquatable<EdgeKey>
+	{
+		public readonly QuantizedVector3 A;
+		public readonly QuantizedVector3 B;
+
+		public EdgeKey(Vector3 p1, Vector3 p2)
+		{
+			var a = new QuantizedVector3(p1);
+			var b = new QuantizedVector3(p2);
+
+			if (Compare(a, b) <= 0)
+			{
+				A = a;
+				B = b;
+			}
+			else
+			{
+				A = b;
+				B = a;
+			}
+		}
+
+		public bool Equals(EdgeKey other)
+		{
+			return A.Equals(other.A) &&
+			       B.Equals(other.B);
+		}
+
+		public override bool Equals(object obj)
+		{
+			return obj is EdgeKey other && Equals(other);
+		}
+
+		public override int GetHashCode()
+		{
+			return HashCode.Combine(A, B);
+		}
+
+		private static int Compare(QuantizedVector3 a, QuantizedVector3 b)
+		{
+			int x = a.X.CompareTo(b.X);
+			if (x != 0) return x;
+
+			int y = a.Y.CompareTo(b.Y);
+			if (y != 0) return y;
+
+			return a.Z.CompareTo(b.Z);
+		}
 	}
 }

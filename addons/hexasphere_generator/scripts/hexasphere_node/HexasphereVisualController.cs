@@ -20,31 +20,30 @@ public partial class HexasphereVisualController : Node
 	private float _roughness = 0.6f;
 
 
-	virtual public Color GetColor(ICellData cellData)
+	public virtual Color GetColor(ICellData cellData)
 	{
 		if (cellData is HexCellData hexCellData)
 			return hexCellData.color;
-		else
-			return Colors.Black;
+		return Colors.Black;
 	}
 
 
-	virtual public void SetNativeHexasphere(NativeHexasphere hex)
+	public virtual void SetNativeHexasphere(NativeHexasphere hex)
 	{
 		Hexasphere = hex;
 	}
 
-	virtual public void SetBorderColor(Color color) => _borderRenderer?.SetBorderColor(color);
+	public virtual void SetBorderColor(Color color) => _borderRenderer?.SetBorderColor(color);
 
-	virtual public void SetBorderVisible(bool visible) => _borderRenderer?.SetVisible(visible);
+	public virtual void SetBorderVisible(bool visible) => _borderRenderer?.SetVisible(visible);
 
-	virtual public void SetRoughness(float value)
+	public virtual void SetRoughness(float value)
 	{
 		_roughness = value;
 		_planetMaterial?.SetShaderParameter("roughness", value);
 	}
 
-	virtual public void ApplyGenerated(ArrayMesh mesh, bool isBorderVisible)
+	public virtual void ApplyGenerated(ArrayMesh mesh, bool isBorderVisible)
 	{
 		_planetArrayMesh = mesh;
 		_tileCount = Hexasphere.GetTileCount();
@@ -66,7 +65,7 @@ public partial class HexasphereVisualController : Node
 	private int _texWidth;
 	private int _texHeight;
 
-	virtual protected void InitShaderMaterial()
+	protected virtual void InitShaderMaterial()
 	{
 		_texWidth = Mathf.CeilToInt(Mathf.Sqrt(_tileCount));
 		_texHeight = Mathf.CeilToInt((float)_tileCount / _texWidth);
@@ -74,9 +73,7 @@ public partial class HexasphereVisualController : Node
 		_tileColorImage = Image.CreateEmpty(_texWidth, _texHeight, false, Image.Format.Rgba8);
 		_tileColorTexture = ImageTexture.CreateFromImage(_tileColorImage);
 
-		var shader =
-			GD.Load<Shader>(
-				"res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/hexasphere_colors.gdshader");
+		var shader = GD.Load<Shader>("res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/hexasphere_colors.gdshader");
 		_planetMaterial = new ShaderMaterial();
 		_planetMaterial.Shader = shader;
 		_planetMaterial.SetShaderParameter("tile_colors", _tileColorTexture);
@@ -94,8 +91,7 @@ public partial class HexasphereVisualController : Node
 		EmitSignal(SignalName.ShaderReady);
 	}
 
-	virtual public void Draw(ICellData[] cellDatas, Color? selectedColor = null, int selectedIdx = -1,
-		Color? hoverColor = null, int hoverIdx = -1)
+	public virtual void Draw(ICellData[] cellDatas, float? selectedDarkenStrength = null, Color? selectedBorderColor = null, int selectedIdx = -1, Color? hoverBorderColor = null, int hoverIdx = -1)
 	{
 		if (_tileColorImage == null || cellDatas == null || cellDatas.Length == 0) return;
 
@@ -110,33 +106,23 @@ public partial class HexasphereVisualController : Node
 
 		_tileColorTexture.Update(_tileColorImage);
 
-		if (selectedColor != null)
+		if (selectedDarkenStrength != null)
 		{
-			_planetMaterial?.SetShaderParameter("selected_color",
-				new Vector4(selectedColor.Value.R, selectedColor.Value.G, selectedColor.Value.B,
-					selectedColor.Value.A));
+			_planetMaterial?.SetShaderParameter("selected_darken_strength", (float)selectedDarkenStrength);
 			_planetMaterial?.SetShaderParameter("selected_idx", selectedIdx);
 		}
 
-		if (hoverColor != null)
-		{
-			_planetMaterial?.SetShaderParameter("hover_color",
-				new Vector4(hoverColor.Value.R, hoverColor.Value.G, hoverColor.Value.B, hoverColor.Value.A));
-			_planetMaterial?.SetShaderParameter("hover_idx", hoverIdx);
-		}
-
 		if (_isBorderVisible)
-			_borderRenderer.UpdateBorders(Hexasphere, cellDatas, selectedIdx);
+			_borderRenderer.UpdateBorders(hoverBorderColor, hoverIdx, selectedBorderColor, selectedIdx);
 	}
 
-
-	virtual public void DisposeHexasphere()
+	public virtual void DisposeHexasphere()
 	{
 		Hexasphere?.Dispose();
 		Hexasphere = null;
 	}
 
-	virtual protected void CreateGlobalCollider()
+	protected virtual void CreateGlobalCollider()
 	{
 		if (_planetMeshInstance?.Mesh == null) return;
 		var staticBody = new StaticBody3D();
