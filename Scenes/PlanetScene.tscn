@@ -49,5 +49,6 @@ environment = SubResource("Environment_8h1ea")
 camera_attributes = SubResource("CameraAttributesPractical_7gggp")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=376249961]
+visible = false
 
 [node name="UI" parent="CanvasLayer" unique_id=882047748 instance=ExtResource("5_mbfan")]
