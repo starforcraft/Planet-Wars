@@ -16,9 +16,7 @@ public partial class PlanetPlacementController : Node
 
     public override void _Ready()
     {
-        _planet = HasNodePath(PlanetPath)
-            ? GetNodeOrNull<Planet>(PlanetPath)
-            : GetParent() as Planet;
+        _planet = HasNodePath(PlanetPath) ? GetNodeOrNull<Planet>(PlanetPath) : GetParent() as Planet;
 
         if (_planet == null)
         {
@@ -28,7 +26,7 @@ public partial class PlanetPlacementController : Node
 
         _buildingParent = HasNodePath(BuildingParentPath)
             ? GetNodeOrNull<Node>(BuildingParentPath)
-            : _planet;
+            : _planet.GetParent() ?? _planet;
 
         _planet.TileClicked += OnTileClicked;
     }
@@ -42,6 +40,7 @@ public partial class PlanetPlacementController : Node
     public int[] GetFootprintForTile(int tileIndex, BuildingDefinition definition = null)
     {
         definition ??= ActiveBuilding;
+
         if (!EnsureGridReady() || definition == null)
             return Array.Empty<int>();
 
@@ -66,8 +65,8 @@ public partial class PlanetPlacementController : Node
 
         Node3D instance = CreateBuildingInstance(definition);
         Transform3D localTransform = CreatePlanetSurfaceTransform(anchorTile, definition);
+        Node parent = _buildingParent ?? _planet.GetParent() ?? _planet;
 
-        Node parent = _buildingParent ?? _planet;
         parent.AddChild(instance);
 
         if (ReferenceEquals(parent, _planet))
@@ -76,6 +75,7 @@ public partial class PlanetPlacementController : Node
             instance.GlobalTransform = _planet.GlobalTransform * localTransform;
 
         placedBuilding = new PlacedBuilding(definition, instance, anchorTile, footprint);
+
         if (!_grid.Occupy(placedBuilding))
         {
             instance.QueueFree();
@@ -117,6 +117,8 @@ public partial class PlanetPlacementController : Node
         if (!PlaceOnClick)
             return;
 
+        // worldPosition is intentionally ignored for final placement. It is the exact mouse
+        // hit point inside the tile, so using it makes the building appear off-center.
         TryPlace(tileIndex, ActiveBuilding, out _);
     }
 
@@ -135,11 +137,7 @@ public partial class PlanetPlacementController : Node
             return definition.Scene.Instantiate<Node3D>();
 
         var debugMesh = new MeshInstance3D();
-        var box = new BoxMesh
-        {
-            Size = new Vector3(0.75f, 0.75f, 0.75f)
-        };
-
+        var box = new BoxMesh { Size = new Vector3(0.75f, 0.75f, 0.75f) };
         debugMesh.Mesh = box;
         debugMesh.Name = definition.Id;
         return debugMesh;
@@ -147,8 +145,10 @@ public partial class PlanetPlacementController : Node
 
     private Transform3D CreatePlanetSurfaceTransform(int anchorTile, BuildingDefinition definition)
     {
+        Vector3 center = _planet.GetPlacementTileCenter(anchorTile);
         Vector3 normal = _planet.GetPlacementTileNormal(anchorTile).Normalized();
-        Vector3 localPosition = _planet.GetPlacementTileCenter(anchorTile) + normal * definition.SurfaceOffset;
+        Vector3 localPosition = center + normal * definition.SurfaceOffset;
+
         Basis basis = CreateSurfaceBasis(
             normal,
             Mathf.DegToRad(definition.YawDegrees),
@@ -160,10 +160,7 @@ public partial class PlanetPlacementController : Node
     private static Basis CreateSurfaceBasis(Vector3 surfaceNormal, float yawRadians, float scale)
     {
         Vector3 up = surfaceNormal.Normalized();
-        Vector3 referenceForward = Mathf.Abs(up.Dot(Vector3.Forward)) > 0.98f
-            ? Vector3.Right
-            : Vector3.Forward;
-
+        Vector3 referenceForward = Mathf.Abs(up.Dot(Vector3.Forward)) > 0.98f ? Vector3.Right : Vector3.Forward;
         Vector3 right = referenceForward.Cross(up).Normalized();
         Vector3 forward = up.Cross(right).Normalized();
 

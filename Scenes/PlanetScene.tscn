@@ -36,7 +36,6 @@ Hexasphere = NodePath("../Hexasphere")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=297739808]
 
 [node name="Hexasphere" type="Node3D" parent="." unique_id=713916335]
-visible = false
 script = ExtResource("2_plddh")
 SubDivision = 100
 ClickDarkenStrength = 0.0
@@ -49,7 +48,10 @@ script = ExtResource("3_xjbt8")
 [node name="PlanetPlacementController" type="Node" parent="Hexasphere" unique_id=716951856]
 script = ExtResource("4_6bsmo")
 PlanetPath = NodePath("..")
+BuildingParentPath = NodePath("../../Buildings")
 ActiveBuilding = ExtResource("5_phtiw")
+
+[node name="Buildings" type="Node3D" parent="." unique_id=646763505]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1988781467]
 environment = SubResource("Environment_8h1ea")

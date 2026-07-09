@@ -5,5 +5,9 @@
 
 [resource]
 script = ExtResource("2_14bye")
+Id = "windmill"
 Scene = ExtResource("1_wrmgw")
+SurfaceOffset = 0.05
+ModelScale = 0.03
+YawDegrees = 90.0
 metadata/_custom_type_script = "uid://tkniacxfi4mh"

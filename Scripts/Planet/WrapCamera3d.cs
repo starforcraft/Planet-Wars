@@ -1,5 +1,6 @@
 using Godot;
 
+// TODO: at the north/south pole and zoomed in the movement is clunky
 public partial class WrapCamera3d : Camera3D
 {
 	[Export] public float MouseRotateSpeed = 0.005f;
