@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://5gpyg7khvp3q"]
+
+[ext_resource type="ArrayMesh" uid="uid://bd02omn5ymu4t" path="res://Buildings/windmill.obj" id="1_gdtdh"]
+
+[node name="Windmill" type="Node3D" unique_id=1380368318]
+
+[node name="Windmill" type="MeshInstance3D" parent="." unique_id=1774420661]
+mesh = ExtResource("1_gdtdh")

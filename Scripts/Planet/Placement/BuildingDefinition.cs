@@ -1,0 +1,24 @@
+using Godot;
+
+[GlobalClass]
+public partial class BuildingDefinition : Resource
+{
+    [Export] public string Id { get; set; } = "building";
+
+    // Optional. If left empty, the placement controller creates a small debug cube.
+    [Export] public PackedScene Scene { get; set; }
+
+    // 0 = only the clicked tile.
+    // 1 = clicked tile + the first ring of neighbouring tiles.
+    // 2+ = additional rings around the clicked tile.
+    [Export(PropertyHint.Range, "0,4,1")]
+    public int FootprintRadius { get; set; } = 0;
+
+    // Distance above the generated sphere surface, in local planet units.
+    [Export] public float SurfaceOffset { get; set; } = 0.35f;
+
+    [Export] public float ModelScale { get; set; } = 1.0f;
+
+    // Rotation around the surface normal.
+    [Export] public float YawDegrees { get; set; } = 0.0f;
+}

@@ -3,8 +3,10 @@
 [ext_resource type="Script" uid="uid://bkiyhi5vjn2pr" path="res://Scripts/Planet/WrapCamera3d.cs" id="1_xjbt8"]
 [ext_resource type="Script" uid="uid://cnmkbdnjx6ex6" path="res://Scripts/Planet/Planet.cs" id="2_plddh"]
 [ext_resource type="Script" uid="uid://p67f4cnfv7bh" path="res://Scripts/Planet/PlanetVisualController.cs" id="3_xjbt8"]
+[ext_resource type="Script" uid="uid://wlnu4he3kpm7" path="res://Scripts/Planet/Placement/PlanetPlacementController.cs" id="4_6bsmo"]
 [ext_resource type="Texture2D" uid="uid://djhk2w7d80n67" path="res://Textures/Skybox/blue_nebulae_1.png" id="4_8nvyy"]
 [ext_resource type="PackedScene" uid="uid://c6d5y61lwtnbc" path="res://Scenes/UIScene.tscn" id="5_mbfan"]
+[ext_resource type="Resource" uid="uid://bvlecacbm6mja" path="res://Buildings/windmill.tres" id="5_phtiw"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_8nvyy"]
 panorama = ExtResource("4_8nvyy")
@@ -43,6 +45,11 @@ metadata/_custom_type_script = "uid://b426dtntimedh"
 
 [node name="HexasphereVisual" type="Node" parent="Hexasphere" unique_id=1091702157]
 script = ExtResource("3_xjbt8")
+
+[node name="PlanetPlacementController" type="Node" parent="Hexasphere" unique_id=716951856]
+script = ExtResource("4_6bsmo")
+PlanetPath = NodePath("..")
+ActiveBuilding = ExtResource("5_phtiw")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1988781467]
 environment = SubResource("Environment_8h1ea")
