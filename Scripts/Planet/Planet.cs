@@ -16,7 +16,7 @@ public partial class Planet : HexasphereNode
 	[Export(PropertyHint.Range, "0.0, 1.0")]
 	public float ElevationCooling = 0.45f;
 
-	protected override ICellData[] CreateCellData(NativeHexasphere hexasphere, int count)
+	protected override ICellData[] CreateCellData(int count, Vector3[] centers)
 	{
 		var data = new PlanetTileData[count];
 
@@ -27,8 +27,7 @@ public partial class Planet : HexasphereNode
 
 		for (int i = 0; i < count; i++)
 		{
-			Vector3 center = hexasphere.GetTileCenter(i);
-			Vector3 dir = center.Normalized();
+			Vector3 dir = centers[i].Normalized();
 
 			float continent = SampleNoise01(continentNoise, dir, ContinentScale);
 			float detail = SampleNoise01(detailNoise, dir, DetailScale);

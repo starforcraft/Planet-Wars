@@ -39,6 +39,9 @@ public partial class WrapCamera3d : Camera3D
 		LookAt(Vector3.Zero, Vector3.Up);
 		_cameraUp = Transform.Basis.Y.Normalized();
 
+		if (Hexasphere != null)
+			Hexasphere.PlanetGenerated += OnPlanetGenerated;
+
 		UpdateBorderState(startDist);
 		ApplyLookAt();
 	}
@@ -103,14 +106,23 @@ public partial class WrapCamera3d : Camera3D
 		ApplyLookAt();
 	}
 
+	public override void _ExitTree()
+	{
+		if (GodotObject.IsInstanceValid(Hexasphere))
+			Hexasphere.PlanetGenerated -= OnPlanetGenerated;
+	}
+
+	private void OnPlanetGenerated(int tileCount) => UpdateBorderState(Position.Length());
+
 	private void UpdateBorderState(float cameraDistance)
 	{
-		if (Hexasphere == null)
+		// IsBordering controls generation. Keep the mesh available when zooming back in.
+		if (Hexasphere == null || !Hexasphere.IsReady)
 			return;
 
-		bool shouldShowBorders = cameraDistance <= BorderActivationRange; //TODO: make Range take radius into account 
-
-		Hexasphere.SetBordersEnabled(shouldShowBorders);
+		var borders = Hexasphere.GetNodeOrNull<MeshInstance3D>("HexasphereVisual/BordersMesh");
+		if (borders != null)
+			borders.Visible = cameraDistance <= BorderActivationRange;
 	}
 
 	private void ApplyLookAt()
