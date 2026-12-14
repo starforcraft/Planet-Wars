@@ -16,13 +16,14 @@ public partial class PlanetPlacementController : Node
     [Export] public bool DisableBuiltInSingleTileHoverVisual { get; set; } = true;
     [Export] public Color AvailableFootprintColor { get; set; } = new Color(0.15f, 1.0f, 0.25f, 1.0f);
     [Export] public Color BlockedFootprintColor { get; set; } = new Color(1.0f, 0.15f, 0.1f, 1.0f);
-    [Export] public float FootprintBorderLift { get; set; } = 0.05f;
+    [Export] public Color OccupiedFootprintColor { get; set; } = new Color(1f, 0.58f, 0.12f);
+    [Export] public float FootprintBorderLift { get; set; } = 0.006f;
 
     private Planet _planet;
     private Node _buildingParent;
     private PlanetPlacementGrid _grid;
     private MeshInstance3D _footprintPreview;
-    private StandardMaterial3D _footprintPreviewMaterial;
+    private StandardMaterial3D _occupiedMaterial;
 
     public override void _Ready()
     {
@@ -55,7 +56,9 @@ public partial class PlanetPlacementController : Node
             _planet.TileDeselected -= OnTileDeselected;
         }
 
-        ClearFootprintPreview();
+        if (GodotObject.IsInstanceValid(_footprintPreview))
+            _footprintPreview.QueueFree();
+        _footprintPreview = null;
     }
 
     public int[] GetFootprintForTile(int tileIndex, BuildingDefinition definition = null)
@@ -106,6 +109,12 @@ public partial class PlanetPlacementController : Node
             return false;
         }
 
+        // Parent the persistent marking to its building so removal clears both.
+        var marker = CreateOverlay("OccupiedFootprint", _occupiedMaterial ??= CreateMaterial(0));
+        marker.Mesh = BuildFootprintMesh(footprint, OccupiedFootprintColor, preview: false);
+        instance.AddChild(marker);
+        marker.Transform = localTransform.AffineInverse();
+
         RefreshFootprintPreview(anchorTile);
         return true;
     }
@@ -128,7 +137,7 @@ public partial class PlanetPlacementController : Node
         if (freed && GodotObject.IsInstanceValid(building.Instance))
             building.Instance.QueueFree();
 
-        RefreshFootprintPreview(tileIndex);
+        RefreshFootprintPreview(_planet.GetHoveredTileIndex());
         return freed;
     }
 
@@ -142,8 +151,6 @@ public partial class PlanetPlacementController : Node
         if (!PlaceOnClick)
             return;
 
-        // worldPosition is intentionally ignored for final placement. It is the exact mouse
-        // hit point inside the tile, so using it makes the building appear off-center.
         TryPlace(tileIndex, ActiveBuilding, out _);
     }
 
@@ -221,124 +228,99 @@ public partial class PlanetPlacementController : Node
             return;
         }
 
-        ShowFootprintPreview(footprint, canPlace ? AvailableFootprintColor : BlockedFootprintColor);
+        if (_footprintPreview == null)
+        {
+            _footprintPreview = CreateOverlay("PlacementFootprintPreview", CreateMaterial(1));
+            _planet.AddChild(_footprintPreview);
+        }
+
+        Color outline = canPlace ? AvailableFootprintColor : BlockedFootprintColor;
+        _footprintPreview.Mesh = BuildFootprintMesh(footprint, outline, preview: true);
+        _footprintPreview.Visible = true;
     }
 
-    private void ShowFootprintPreview(int[] footprint, Color color)
+    private static StandardMaterial3D CreateMaterial(int priority) => new()
     {
-        EnsureFootprintPreview();
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        VertexColorUseAsAlbedo = true,
+        VertexColorIsSrgb = true,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        RenderPriority = priority
+    };
 
-        if (_footprintPreview == null)
-            return;
+    private static MeshInstance3D CreateOverlay(string name, Material material) => new()
+    {
+        Name = name,
+        MaterialOverride = material,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+    };
 
-        SyncFootprintPreviewTransform();
+    private ArrayMesh BuildFootprintMesh(int[] footprint, Color outline, bool preview)
+    {
+        // One surface per footprint. Inset rings keep shared edges readable at close zoom.
+        var vertices = new List<Vector3>(footprint.Length * 54);
+        var colors = new List<Color>(vertices.Capacity);
+        float lift = FootprintBorderLift * (preview ? 1f : 0.5f);
 
-        var vertices = new List<Vector3>();
-        var emittedEdges = new HashSet<string>();
+        void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
+        {
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            colors.Add(color);
+            colors.Add(color);
+            colors.Add(color);
+        }
 
         foreach (int tile in footprint)
         {
             Vector3[] points = _planet.GetPlacementTilePoints(tile);
-            if (points == null || points.Length < 2)
+            if (points.Length < 3)
                 continue;
 
+            // A blocked footprint has a red outline everywhere, with solid fill only at collisions.
+            bool collision = preview && _grid.IsOccupied(tile);
+            float opacity = !preview ? 0.33f : collision ? 0.8f : 0.12f;
+            Color fill = new Color(outline, outline.A * opacity);
+            Vector3 center = Vector3.Zero;
             for (int i = 0; i < points.Length; i++)
             {
-                Vector3 a = LiftBorderPoint(points[i]);
-                Vector3 b = LiftBorderPoint(points[(i + 1) % points.Length]);
-                string edgeKey = MakePreviewEdgeKey(a, b);
-
-                // Shared footprint edges should still appear once, but not be emitted twice.
-                if (!emittedEdges.Add(edgeKey))
-                    continue;
-
-                vertices.Add(a);
-                vertices.Add(b);
+                points[i] += points[i].Normalized() * lift;
+                center += points[i];
             }
-        }
 
-        if (vertices.Count == 0)
-        {
-            ClearFootprintPreview();
-            return;
+            center /= points.Length;
+            float inset = collision ? 0.17f : 0.08f;
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 a = points[i];
+                Vector3 b = points[(i + 1) % points.Length];
+                Vector3 innerA = a.Lerp(center, inset);
+                Vector3 innerB = b.Lerp(center, inset);
+                Triangle(center, innerA, innerB, fill);
+                Triangle(a, b, innerB, outline);
+                Triangle(a, innerB, innerA, outline);
+            }
         }
 
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
 
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Lines, arrays);
-
-        _footprintPreview.Mesh = mesh;
-        _footprintPreview.Visible = true;
-        _footprintPreviewMaterial.AlbedoColor = color;
-    }
-
-    private void EnsureFootprintPreview()
-    {
-        if (_footprintPreview != null && GodotObject.IsInstanceValid(_footprintPreview))
-            return;
-
-        _footprintPreviewMaterial = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            AlbedoColor = AvailableFootprintColor
-        };
-
-        _footprintPreview = new MeshInstance3D
-        {
-            Name = "PlacementFootprintPreview",
-            Visible = false,
-            MaterialOverride = _footprintPreviewMaterial
-        };
-
-        Node parent = _buildingParent ?? _planet.GetParent() ?? _planet;
-        parent.AddChild(_footprintPreview);
-
-        SyncFootprintPreviewTransform();
-    }
-
-    private void SyncFootprintPreviewTransform()
-    {
-        if (_footprintPreview == null || !GodotObject.IsInstanceValid(_footprintPreview))
-            return;
-
-        if (ReferenceEquals(_footprintPreview.GetParent(), _planet))
-            _footprintPreview.Transform = Transform3D.Identity;
-        else
-            _footprintPreview.GlobalTransform = _planet.GlobalTransform;
+        if (vertices.Count > 0)
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
     }
 
     private void ClearFootprintPreview()
     {
-        if (_footprintPreview == null || !GodotObject.IsInstanceValid(_footprintPreview))
+        if (_footprintPreview == null)
             return;
 
         _footprintPreview.Visible = false;
         _footprintPreview.Mesh = null;
-    }
-
-    private Vector3 LiftBorderPoint(Vector3 point)
-    {
-        Vector3 normal = point == Vector3.Zero ? Vector3.Up : point.Normalized();
-        return point + normal * FootprintBorderLift;
-    }
-
-    private static string MakePreviewEdgeKey(Vector3 a, Vector3 b)
-    {
-        string keyA = MakePreviewPointKey(a);
-        string keyB = MakePreviewPointKey(b);
-        return string.CompareOrdinal(keyA, keyB) <= 0 ? $"{keyA}|{keyB}" : $"{keyB}|{keyA}";
-    }
-
-    private static string MakePreviewPointKey(Vector3 point)
-    {
-        const float quantize = 10000.0f;
-        int x = Mathf.RoundToInt(point.X * quantize);
-        int y = Mathf.RoundToInt(point.Y * quantize);
-        int z = Mathf.RoundToInt(point.Z * quantize);
-        return $"{x}:{y}:{z}";
     }
 }
