@@ -3,3 +3,7 @@
 /android/
 
 .idea/
+
+# Godot GDExtension temporary binaries
+~*.dll
+~*.dll~*.TMP
