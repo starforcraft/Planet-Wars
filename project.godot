@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Planet Wars"
 run/main_scene="uid://dkepks0xgft1g"
-config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 run/max_fps=140
 
 [display]

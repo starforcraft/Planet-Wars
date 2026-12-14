@@ -21,16 +21,16 @@ void vertex() {
 	bool is_hovered = idx_a == hover_idx || idx_b == hover_idx;
 	bool is_selected = idx_a == selected_idx || idx_b == selected_idx;
 
-    if (is_selected) {
-        COLOR = selected_color;
-    } else if (is_hovered) {
-        COLOR = hover_color;
-    } else {
-        COLOR = vec4(border_color.rgb, border_color.a * border_alpha);
-    }
+	if (is_selected) {
+		COLOR = selected_color;
+	} else if (is_hovered) {
+		COLOR = hover_color;
+	} else {
+		COLOR = vec4(border_color.rgb, border_color.a * border_alpha);
+	}
 }
 
 void fragment() {
-    ALBEDO = COLOR.rgb;
-    ALPHA = COLOR.a;
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a;
 }

@@ -6,6 +6,7 @@ public partial class Planet
 {
     private Vector3[] _placementTileCenters = Array.Empty<Vector3>();
     private Vector3[] _placementTileNormals = Array.Empty<Vector3>();
+    private Vector3[][] _placementTilePoints = Array.Empty<Vector3[]>();
     private int[][] _placementTileNeighbors = Array.Empty<int[]>();
 
     public bool HasPlacementGrid => _placementTileNeighbors.Length > 0;
@@ -26,6 +27,11 @@ public partial class Planet
         return IsValidPlacementTile(tileIndex) ? _placementTileNormals[tileIndex] : Vector3.Up;
     }
 
+    public Vector3[] GetPlacementTilePoints(int tileIndex)
+    {
+        return IsValidPlacementTile(tileIndex) ? _placementTilePoints[tileIndex] : Array.Empty<Vector3>();
+    }
+
     public int[] GetPlacementTileNeighbors(int tileIndex)
     {
         return IsValidPlacementTile(tileIndex) ? _placementTileNeighbors[tileIndex] : Array.Empty<int>();
@@ -41,10 +47,14 @@ public partial class Planet
         int count = hexasphere.GetTileCount();
         _placementTileCenters = new Vector3[count];
         _placementTileNormals = new Vector3[count];
+        _placementTilePoints = new Vector3[count][];
 
         for (int i = 0; i < count; i++)
         {
-            Vector3 center = CalculateRenderedTileCentroid(hexasphere.GetTilePoints(i));
+            Vector3[] points = hexasphere.GetTilePoints(i) ?? Array.Empty<Vector3>();
+            _placementTilePoints[i] = (Vector3[])points.Clone();
+
+            Vector3 center = CalculateRenderedTileCentroid(points);
 
             if (center == Vector3.Zero)
                 center = hexasphere.GetTileCenter(i);

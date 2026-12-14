@@ -7,6 +7,7 @@
 script = ExtResource("2_14bye")
 Id = "windmill"
 Scene = ExtResource("1_wrmgw")
+FootprintRadius = 2
 SurfaceOffset = 0.05
 ModelScale = 0.03
 YawDegrees = 90.0
