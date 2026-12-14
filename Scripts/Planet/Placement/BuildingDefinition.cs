@@ -5,6 +5,9 @@ public partial class BuildingDefinition : Resource
 {
     [Export] public string Id { get; set; } = "building";
 
+    [Export] public string DisplayName { get; set; }
+    [Export] public Texture2D Thumbnail { get; set; }
+
     // Optional. If left empty, the placement controller creates a small debug cube.
     [Export] public PackedScene Scene { get; set; }
 

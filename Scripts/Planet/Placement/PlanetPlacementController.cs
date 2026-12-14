@@ -19,11 +19,24 @@ public partial class PlanetPlacementController : Node
     [Export] public Color OccupiedFootprintColor { get; set; } = new Color(1f, 0.58f, 0.12f);
     [Export] public float FootprintBorderLift { get; set; } = 0.006f;
 
+    public int BuildingCount { get; private set; }
+    public event Action<int> BuildingCountChanged;
+    public event Action<int, bool> PreviewChanged;
+
     private Planet _planet;
     private Node _buildingParent;
     private PlanetPlacementGrid _grid;
     private MeshInstance3D _footprintPreview;
     private StandardMaterial3D _occupiedMaterial;
+    private Node3D _ghost;
+    private int _previewTile = -1;
+    private int _clockwiseSteps;
+    private Vector3 _headingNormal;
+    private Vector3 _headingFront;
+    private Transform3D _lastView;
+    private Vector2 _lastMouse;
+    private Vector2 _lastSize;
+    private bool _pickPending = true;
 
     public override void _Ready()
     {
@@ -43,22 +56,117 @@ public partial class PlanetPlacementController : Node
             : _planet.GetParent() ?? _planet;
 
         _planet.TileClicked += OnTileClicked;
-        _planet.TileHovered += OnTileHovered;
-        _planet.TileDeselected += OnTileDeselected;
     }
 
     public override void _ExitTree()
     {
         if (_planet != null)
-        {
             _planet.TileClicked -= OnTileClicked;
-            _planet.TileHovered -= OnTileHovered;
-            _planet.TileDeselected -= OnTileDeselected;
-        }
 
         if (GodotObject.IsInstanceValid(_footprintPreview))
             _footprintPreview.QueueFree();
         _footprintPreview = null;
+        ReleaseGhost();
+    }
+
+    public void SelectBuilding(BuildingDefinition definition)
+    {
+        ClearFootprintPreview();
+        if (definition != ActiveBuilding)
+        {
+            _clockwiseSteps = 0;
+            _headingNormal = Vector3.Zero;
+            ReleaseGhost();
+        }
+        ActiveBuilding = definition;
+        _pickPending = true;
+    }
+
+    public void RotatePreview(int clockwiseSteps)
+    {
+        if (ActiveBuilding == null) return;
+        _clockwiseSteps = Mathf.PosMod(_clockwiseSteps + clockwiseSteps, 6);
+        if (_previewTile >= 0)
+            _ghost.Transform = CreatePlanetSurfaceTransform(_previewTile, ActiveBuilding);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (ActiveBuilding == null || !EnsureGridReady()) return;
+        var viewport = GetViewport();
+        var camera = viewport.GetCamera3D();
+        if (camera == null || viewport.GuiGetHoveredControl() != null ||
+            HexasphereInputRouter.IsUvProjectionOpenFor(viewport))
+        {
+            ClearFootprintPreview();
+            _pickPending = true;
+            return;
+        }
+
+        // Camera orbit and zoom can move the hovered tile without a mouse-motion event.
+        Vector2 mouse = viewport.GetMousePosition();
+        Vector2 size = viewport.GetVisibleRect().Size;
+        Transform3D view = _planet.GlobalTransform.AffineInverse() * camera.GetCameraTransform();
+        if (!_pickPending && view == _lastView && mouse == _lastMouse && size == _lastSize)
+            return;
+        _pickPending = false;
+        _lastView = view;
+        _lastMouse = mouse;
+        _lastSize = size;
+
+        int tile = -1;
+        if (_planet.TryGetRayIntersectionWorldDistance(mouse, camera, out float distance))
+        {
+            Vector3 hit = camera.ProjectRayOrigin(mouse) + camera.ProjectRayNormal(mouse) * distance;
+            tile = _planet.FindTileByDirection(hit - _planet.GlobalPosition);
+        }
+
+        if (tile != _previewTile)
+            RefreshFootprintPreview(tile);
+        else if (tile >= 0)
+            _ghost.Transform = CreatePlanetSurfaceTransform(tile, ActiveBuilding);
+    }
+
+    private void ReleaseGhost()
+    {
+        if (GodotObject.IsInstanceValid(_ghost))
+        {
+            _ghost.Hide();
+            _ghost.QueueFree();
+        }
+        _ghost = null;
+        _previewTile = -1;
+    }
+
+    private Node3D CreateGhost()
+    {
+        var ghost = CreateBuildingInstance(ActiveBuilding);
+        ghost.Name = "BuildingPreview";
+        ghost.ProcessMode = ProcessModeEnum.Disabled;
+        MakeTranslucent(ghost);
+        _planet.AddChild(ghost);
+        return ghost;
+    }
+
+    private static void MakeTranslucent(Node node)
+    {
+        if (node is MeshInstance3D mesh && mesh.Mesh != null)
+        {
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            // Instance overrides preserve the original materials for permanent buildings.
+            for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                var material = mesh.GetActiveMaterial(i)?.Duplicate() as BaseMaterial3D
+                    ?? new StandardMaterial3D();
+                material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+                material.AlbedoColor = new Color(material.AlbedoColor, 0.48f);
+                material.RenderPriority = 2;
+                mesh.SetSurfaceOverrideMaterial(i, material);
+            }
+            mesh.MaterialOverride = null;
+        }
+        foreach (Node child in node.GetChildren())
+            MakeTranslucent(child);
     }
 
     public int[] GetFootprintForTile(int tileIndex, BuildingDefinition definition = null)
@@ -84,7 +192,7 @@ public partial class PlanetPlacementController : Node
             if (LogFailedPlacement)
                 GD.Print($"Placement blocked on tile {anchorTile}: {reason}");
 
-            RefreshFootprintPreview(anchorTile);
+            RefreshFootprintPreview(_previewTile);
             return false;
         }
 
@@ -105,7 +213,7 @@ public partial class PlanetPlacementController : Node
         {
             instance.QueueFree();
             placedBuilding = null;
-            RefreshFootprintPreview(anchorTile);
+            RefreshFootprintPreview(_previewTile);
             return false;
         }
 
@@ -115,7 +223,9 @@ public partial class PlanetPlacementController : Node
         instance.AddChild(marker);
         marker.Transform = localTransform.AffineInverse();
 
-        RefreshFootprintPreview(anchorTile);
+        BuildingCount++;
+        BuildingCountChanged?.Invoke(BuildingCount);
+        RefreshFootprintPreview(_previewTile);
         return true;
     }
 
@@ -134,10 +244,15 @@ public partial class PlanetPlacementController : Node
             return false;
 
         bool freed = _grid.Free(building);
-        if (freed && GodotObject.IsInstanceValid(building.Instance))
-            building.Instance.QueueFree();
+        if (freed)
+        {
+            if (GodotObject.IsInstanceValid(building.Instance))
+                building.Instance.QueueFree();
+            BuildingCount--;
+            BuildingCountChanged?.Invoke(BuildingCount);
+        }
 
-        RefreshFootprintPreview(_planet.GetHoveredTileIndex());
+        RefreshFootprintPreview(_previewTile);
         return freed;
     }
 
@@ -148,22 +263,10 @@ public partial class PlanetPlacementController : Node
 
     private void OnTileClicked(int tileIndex, Vector3 worldPosition)
     {
-        if (!PlaceOnClick)
+        if (!PlaceOnClick || ActiveBuilding == null)
             return;
 
         TryPlace(tileIndex, ActiveBuilding, out _);
-    }
-
-    private void OnTileHovered(int tileIndex)
-    {
-        RefreshFootprintPreview(tileIndex);
-    }
-
-    private void OnTileDeselected()
-    {
-        // TileDeselected is emitted when the click ray misses the planet. The hover ray also
-        // sends TileHovered(-1), but this keeps the preview cleared for both input paths.
-        ClearFootprintPreview();
     }
 
     private bool EnsureGridReady()
@@ -190,32 +293,56 @@ public partial class PlanetPlacementController : Node
     private Transform3D CreatePlanetSurfaceTransform(int anchorTile, BuildingDefinition definition)
     {
         Vector3 center = _planet.GetPlacementTileCenter(anchorTile);
-        Vector3 normal = _planet.GetPlacementTileNormal(anchorTile).Normalized();
+        Vector3 normal = center.Normalized();
         Vector3 localPosition = center + normal * definition.SurfaceOffset;
 
-        Basis basis = CreateSurfaceBasis(
-            normal,
-            Mathf.DegToRad(definition.YawDegrees),
-            Mathf.Max(0.001f, definition.ModelScale));
+        bool selected = definition == ActiveBuilding;
+        Vector3 front;
+        if (selected && _headingNormal != Vector3.Zero)
+        {
+            // Carry the chosen heading along the shortest arc, without accumulating drag drift.
+            front = new Quaternion(_headingNormal, normal) * _headingFront;
+        }
+        else
+        {
+            front = CameraFacingFront(center, normal);
+            if (selected && _clockwiseSteps != 0)
+            {
+                _headingNormal = normal;
+                _headingFront = front;
+            }
+        }
 
-        return new Transform3D(basis, localPosition);
+        Vector3 right = normal.Cross(front).Normalized();
+        var basis = new Basis(right, normal, right.Cross(normal));
+        int steps = selected ? _clockwiseSteps : 0;
+        float yaw = Mathf.DegToRad(definition.YawDegrees - steps * 60f);
+        float scale = Mathf.Max(0.001f, definition.ModelScale);
+        return new Transform3D(basis.Rotated(normal, yaw).Scaled(Vector3.One * scale), localPosition);
     }
 
-    private static Basis CreateSurfaceBasis(Vector3 surfaceNormal, float yawRadians, float scale)
+    private Vector3 CameraFacingFront(Vector3 center, Vector3 normal)
     {
-        Vector3 up = surfaceNormal.Normalized();
-        Vector3 referenceForward = Mathf.Abs(up.Dot(Vector3.Forward)) > 0.98f ? Vector3.Right : Vector3.Forward;
-        Vector3 right = referenceForward.Cross(up).Normalized();
-        Vector3 forward = up.Cross(right).Normalized();
+        // The models face local +Z. Project the direction to the camera onto the tile.
+        var camera = GetViewport().GetCamera3D();
+        Vector3 front = Vector3.Back.Slide(normal);
+        if (camera != null)
+        {
+            Transform3D view = _planet.GlobalTransform.AffineInverse() * camera.GetCameraTransform();
+            front = (view.Origin - center).Normalized().Slide(normal);
+            // At the sub-camera point, face the bottom of the screen instead of spinning.
+            if (front.LengthSquared() < 0.0025f)
+                front = (-view.Basis.Y).Slide(normal);
+        }
+        if (front.LengthSquared() < 0.000001f)
+            front = (Mathf.Abs(normal.Y) < 0.9f ? Vector3.Up : Vector3.Right).Slide(normal);
 
-        // Basis columns are local X, Y, Z. This keeps model local +Y aligned to the planet normal.
-        var basis = new Basis(right, up, -forward).Rotated(up, yawRadians).Orthonormalized();
-        return basis.Scaled(new Vector3(scale, scale, scale));
+        return front.Normalized();
     }
 
     private void RefreshFootprintPreview(int anchorTile)
     {
-        if (!ShowFootprintHover || ActiveBuilding == null || !EnsureGridReady() || !_planet.IsValidPlacementTile(anchorTile))
+        if (ActiveBuilding == null || !EnsureGridReady() || !_planet.IsValidPlacementTile(anchorTile))
         {
             ClearFootprintPreview();
             return;
@@ -227,6 +354,13 @@ public partial class PlanetPlacementController : Node
             ClearFootprintPreview();
             return;
         }
+
+        _previewTile = anchorTile;
+        _ghost ??= CreateGhost();
+        _ghost.Transform = CreatePlanetSurfaceTransform(anchorTile, ActiveBuilding);
+        _ghost.Show();
+        PreviewChanged?.Invoke(footprint.Length, canPlace);
+        if (!ShowFootprintHover) return;
 
         if (_footprintPreview == null)
         {
@@ -241,11 +375,12 @@ public partial class PlanetPlacementController : Node
 
     private static StandardMaterial3D CreateMaterial(int priority) => new()
     {
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
+        DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Lambert,
+        SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
         VertexColorUseAsAlbedo = true,
         VertexColorIsSrgb = true,
-        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         RenderPriority = priority
     };
 
@@ -265,6 +400,9 @@ public partial class PlanetPlacementController : Node
 
         void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
         {
+            // Godot uses clockwise front faces. Keep the overlay facing out on every tile.
+            if ((b - a).Cross(c - a).Dot(a) > 0)
+                (b, c) = (c, b);
             vertices.Add(a);
             vertices.Add(b);
             vertices.Add(c);
@@ -306,7 +444,9 @@ public partial class PlanetPlacementController : Node
 
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        var positions = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Vertex] = positions;
+        arrays[(int)Mesh.ArrayType.Normal] = Array.ConvertAll(positions, point => point.Normalized());
         arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
 
         var mesh = new ArrayMesh();
@@ -317,10 +457,14 @@ public partial class PlanetPlacementController : Node
 
     private void ClearFootprintPreview()
     {
-        if (_footprintPreview == null)
-            return;
-
-        _footprintPreview.Visible = false;
-        _footprintPreview.Mesh = null;
+        if (_previewTile < 0) return;
+        _previewTile = -1;
+        _ghost?.Hide();
+        if (_footprintPreview != null)
+        {
+            _footprintPreview.Hide();
+            _footprintPreview.Mesh = null;
+        }
+        PreviewChanged?.Invoke(0, false);
     }
 }

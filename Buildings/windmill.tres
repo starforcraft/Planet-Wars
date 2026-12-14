@@ -1,14 +1,15 @@
 [gd_resource type="Resource" script_class="BuildingDefinition" format=3 uid="uid://bvlecacbm6mja"]
 
-[ext_resource type="PackedScene" uid="uid://5gpyg7khvp3q" path="res://Buildings/windmill.tscn" id="1_wrmgw"]
-[ext_resource type="Script" uid="uid://tkniacxfi4mh" path="res://Scripts/Planet/Placement/BuildingDefinition.cs" id="2_14bye"]
+[ext_resource type="PackedScene" path="res://Buildings/windmill.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/Planet/Placement/BuildingDefinition.cs" id="2"]
+[ext_resource type="Texture2D" path="res://Textures/Hud/windmill.png" id="3"]
 
 [resource]
-script = ExtResource("2_14bye")
+script = ExtResource("2")
 Id = "windmill"
-Scene = ExtResource("1_wrmgw")
+DisplayName = "Windmill"
+Thumbnail = ExtResource("3")
+Scene = ExtResource("1")
 FootprintRadius = 2
-SurfaceOffset = 0.05
-ModelScale = 0.03
-YawDegrees = 90.0
-metadata/_custom_type_script = "uid://tkniacxfi4mh"
+SurfaceOffset = 0.001
+ModelScale = 0.072

@@ -1,8 +1,221 @@
 [gd_scene format=3 uid="uid://5gpyg7khvp3q"]
 
-[ext_resource type="ArrayMesh" uid="uid://bd02omn5ymu4t" path="res://Buildings/windmill.obj" id="1_gdtdh"]
+[ext_resource type="ArrayMesh" uid="uid://bd02omn5ymu4t" path="res://Buildings/windmill.obj" id="Annex"]
 
-[node name="Windmill" type="Node3D" unique_id=1380368318]
+[sub_resource type="StandardMaterial3D" id="base"]
+albedo_color = Color(0.094, 0.169, 0.275, 1)
 
-[node name="Windmill" type="MeshInstance3D" parent="." unique_id=1774420661]
-mesh = ExtResource("1_gdtdh")
+[sub_resource type="CylinderMesh" id="Mesh_Foundation"]
+material = SubResource("base")
+top_radius = 1.56
+bottom_radius = 1.45
+height = 0.29
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="orange"]
+albedo_color = Color(1.000, 0.502, 0.267, 1)
+emission_enabled = true
+emission = Color(1.000, 0.502, 0.267, 1)
+emission_energy_multiplier = 0.42
+
+[sub_resource type="CylinderMesh" id="Mesh_Stripe"]
+material = SubResource("orange")
+top_radius = 1.56
+bottom_radius = 1.56
+height = 0.075
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="alloy"]
+albedo_color = Color(0.478, 0.604, 0.733, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_Deck"]
+material = SubResource("alloy")
+top_radius = 1.42
+bottom_radius = 1.56
+height = 0.11
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="frame"]
+albedo_color = Color(0.157, 0.243, 0.353, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_Floor"]
+material = SubResource("frame")
+top_radius = 1.32
+bottom_radius = 1.32
+height = 0.05
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="hull"]
+albedo_color = Color(0.894, 0.949, 1.000, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_Base"]
+material = SubResource("hull")
+top_radius = 0.54
+bottom_radius = 0.69
+height = 0.55
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_Band"]
+material = SubResource("orange")
+top_radius = 0.49
+bottom_radius = 0.55
+height = 0.19
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_Tower"]
+material = SubResource("hull")
+top_radius = 0.25
+bottom_radius = 0.5
+height = 1.92
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_Cap"]
+material = SubResource("frame")
+top_radius = 0.35
+bottom_radius = 0.35
+height = 0.2
+radial_segments = 8
+rings = 0
+
+[sub_resource type="BoxMesh" id="Mesh_Generator"]
+material = SubResource("hull")
+size = Vector3(0.7, 0.61, 1.16)
+
+[sub_resource type="BoxMesh" id="Mesh_Trim"]
+material = SubResource("orange")
+size = Vector3(0.71, 0.18, 0.53)
+
+[sub_resource type="StandardMaterial3D" id="pane"]
+albedo_color = Color(0.071, 0.427, 0.580, 1)
+roughness = 0.18
+
+[sub_resource type="BoxMesh" id="Mesh_Window"]
+material = SubResource("pane")
+size = Vector3(0.58, 0.14, 0.08)
+
+[sub_resource type="BoxMesh" id="Mesh_Blade"]
+material = SubResource("hull")
+size = Vector3(0.21, 1.46, 0.11)
+
+[sub_resource type="BoxMesh" id="Mesh_Tip"]
+material = SubResource("orange")
+size = Vector3(0.21, 0.32, 0.115)
+
+[sub_resource type="CylinderMesh" id="Mesh_Rotor"]
+material = SubResource("frame")
+top_radius = 0.27
+bottom_radius = 0.31
+height = 0.42
+radial_segments = 10
+
+[sub_resource type="CylinderMesh" id="Mesh_Hub"]
+material = SubResource("orange")
+top_radius = 0.12
+bottom_radius = 0.21
+height = 0.2
+radial_segments = 10
+
+[node name="Windmill" type="Node3D"]
+
+[node name="Foundation" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.035, 0)
+mesh = SubResource("Mesh_Foundation")
+
+[node name="Stripe" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.205, 0)
+mesh = SubResource("Mesh_Stripe")
+
+[node name="Deck" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.29, 0)
+mesh = SubResource("Mesh_Deck")
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.35, 0)
+mesh = SubResource("Mesh_Floor")
+
+[node name="Base" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.63, 0)
+mesh = SubResource("Mesh_Base")
+
+[node name="Band" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1, 0)
+mesh = SubResource("Mesh_Band")
+
+[node name="Tower" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.035, 0)
+mesh = SubResource("Mesh_Tower")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.04, 0)
+mesh = SubResource("Mesh_Cap")
+
+[node name="Generator" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.36, -0.12)
+mesh = SubResource("Mesh_Generator")
+
+[node name="Trim" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.36, -0.44)
+mesh = SubResource("Mesh_Trim")
+
+[node name="Annex" type="MeshInstance3D" parent="."]
+position = Vector3(-0.57, 0.64, 0.62)
+mesh = ExtResource("Annex")
+scale = Vector3(0.39, 0.31, 0.36)
+material_override = SubResource("hull")
+
+[node name="Window" type="MeshInstance3D" parent="."]
+position = Vector3(-0.57, 0.7, 0.98)
+mesh = SubResource("Mesh_Window")
+
+[node name="Wing0" type="Node3D" parent="."]
+position = Vector3(0, 3.36, 0.62)
+rotation_degrees = Vector3(0, 0, -12)
+
+[node name="Blade" type="MeshInstance3D" parent="Wing0"]
+position = Vector3(0, 0.83, 0)
+mesh = SubResource("Mesh_Blade")
+
+[node name="Tip" type="MeshInstance3D" parent="Wing0"]
+position = Vector3(0, 1.61, 0)
+mesh = SubResource("Mesh_Tip")
+
+[node name="Wing1" type="Node3D" parent="."]
+position = Vector3(0, 3.36, 0.62)
+rotation_degrees = Vector3(0, 0, 108)
+
+[node name="Blade" type="MeshInstance3D" parent="Wing1"]
+position = Vector3(0, 0.83, 0)
+mesh = SubResource("Mesh_Blade")
+
+[node name="Tip" type="MeshInstance3D" parent="Wing1"]
+position = Vector3(0, 1.61, 0)
+mesh = SubResource("Mesh_Tip")
+
+[node name="Wing2" type="Node3D" parent="."]
+position = Vector3(0, 3.36, 0.62)
+rotation_degrees = Vector3(0, 0, 228)
+
+[node name="Blade" type="MeshInstance3D" parent="Wing2"]
+position = Vector3(0, 0.83, 0)
+mesh = SubResource("Mesh_Blade")
+
+[node name="Tip" type="MeshInstance3D" parent="Wing2"]
+position = Vector3(0, 1.61, 0)
+mesh = SubResource("Mesh_Tip")
+
+[node name="Rotor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.36, 0.63)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_Rotor")
+
+[node name="Hub" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.36, 0.91)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_Hub")

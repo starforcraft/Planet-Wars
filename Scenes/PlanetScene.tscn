@@ -6,7 +6,6 @@
 [ext_resource type="Script" uid="uid://wlnu4he3kpm7" path="res://Scripts/Planet/Placement/PlanetPlacementController.cs" id="4_6bsmo"]
 [ext_resource type="Texture2D" uid="uid://djhk2w7d80n67" path="res://Textures/Skybox/blue_nebulae_1.png" id="4_8nvyy"]
 [ext_resource type="PackedScene" uid="uid://c6d5y61lwtnbc" path="res://Scenes/UIScene.tscn" id="5_mbfan"]
-[ext_resource type="Resource" uid="uid://bvlecacbm6mja" path="res://Buildings/windmill.tres" id="5_phtiw"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_8nvyy"]
 panorama = ExtResource("4_8nvyy")
@@ -17,6 +16,10 @@ sky_material = SubResource("PanoramaSkyMaterial_8nvyy")
 [sub_resource type="Environment" id="Environment_8h1ea"]
 background_mode = 2
 sky = SubResource("Sky_xjbt8")
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.84, 1, 1)
+ambient_light_sky_contribution = 0.0
+ambient_light_energy = 0.05
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_7gggp"]
 
@@ -34,13 +37,23 @@ TiltFullActivationRange = 13.5
 Hexasphere = NodePath("../Hexasphere")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=297739808]
+transform = Transform3D(0.8571673, 0.16767998, -0.48697805, 0, 0.94551855, 0.32556814, 0.5150381, -0.27906635, 0.8104676, 0, 0, 0)
+light_color = Color(1, 0.968, 0.915, 1)
+light_energy = 0.94
+light_specular = 0.35
+
+[node name="NightFill" type="DirectionalLight3D" parent="." unique_id=1002144936]
+transform = Transform3D(-0.7986355, -0.25433806, 0.5454297, 0, 0.90630776, 0.42261827, -0.6018151, 0.33751795, -0.72380954, 0, 0, 0)
+light_color = Color(0.63, 0.77, 1, 1)
+light_energy = 0.06
+light_specular = 0.0
 
 [node name="Hexasphere" type="Node3D" parent="." unique_id=713916335]
 script = ExtResource("2_plddh")
 PlanetRadius = 10.0
 SubDivision = 100
 IsClickVisualEnabled = false
-BorderColor = Color(0.36078432, 0.36078432, 0.36078432, 0.27450982)
+BorderColor = Color(0.54, 0.64, 0.74, 0.31)
 metadata/_custom_type_script = "uid://b426dtntimedh"
 
 [node name="HexasphereVisual" type="Node3D" parent="Hexasphere" unique_id=1091702157]
@@ -49,16 +62,15 @@ script = ExtResource("3_xjbt8")
 [node name="PlanetPlacementController" type="Node" parent="Hexasphere" unique_id=716951856]
 script = ExtResource("4_6bsmo")
 PlanetPath = NodePath("..")
-BuildingParentPath = NodePath("../../Buildings")
-ActiveBuilding = ExtResource("5_phtiw")
+BuildingParentPath = NodePath("../Buildings")
 
-[node name="Buildings" type="Node3D" parent="." unique_id=646763505]
+[node name="Buildings" type="Node3D" parent="Hexasphere" unique_id=646763505]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1988781467]
 environment = SubResource("Environment_8h1ea")
 camera_attributes = SubResource("CameraAttributesPractical_7gggp")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=376249961]
-visible = false
 
-[node name="UI" parent="CanvasLayer" unique_id=882047748 instance=ExtResource("5_mbfan")]
+[node name="UI" parent="CanvasLayer" unique_id=882047748 node_paths=PackedStringArray("Placement") instance=ExtResource("5_mbfan")]
+Placement = NodePath("../../Hexasphere/PlanetPlacementController")

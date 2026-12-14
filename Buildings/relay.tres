@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BuildingDefinition" format=3]
+
+[ext_resource type="PackedScene" path="res://Buildings/relay.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/Planet/Placement/BuildingDefinition.cs" id="2"]
+[ext_resource type="Texture2D" path="res://Textures/Hud/relay.png" id="3"]
+
+[resource]
+script = ExtResource("2")
+Id = "relay"
+DisplayName = "Relay Tower"
+Thumbnail = ExtResource("3")
+Scene = ExtResource("1")
+FootprintRadius = 0
+SurfaceOffset = 0.001
+ModelScale = 0.023

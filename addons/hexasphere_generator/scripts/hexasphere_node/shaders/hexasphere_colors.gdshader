@@ -1,7 +1,7 @@
 shader_type spatial;
-//render_mode unshaded;
+render_mode diffuse_lambert, specular_disabled;
 #include "res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/tile_uv.gdshaderinc"
-uniform sampler2D tile_colors;
+uniform sampler2D tile_colors : source_color, filter_nearest, repeat_disable;
 uniform int tile_count;
 uniform int tex_width;
 
@@ -10,6 +10,7 @@ uniform vec4 selected_color = vec4(1.0, 0.8, 0.0, 1.0);
 uniform int hover_idx = -1;
 uniform vec4 hover_color = vec4(1.0, 0.0, 0.0, 1.0);
 
+uniform vec4 horizon_tint : source_color = vec4(0.44, 0.77, 1.0, 0.62);
 uniform bool is_emissive = false;
 
 void vertex() {
@@ -26,8 +27,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO    = COLOR.rgb;
-	
+	// Keep the atmospheric tint in the diffuse pass so the night horizon stays dim.
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
+	ALBEDO = mix(COLOR.rgb, horizon_tint.rgb, rim * horizon_tint.a);
+
 	if (is_emissive) {
 		EMISSION = COLOR.rgb;
 	}

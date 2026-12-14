@@ -47,6 +47,13 @@ public partial class WrapCamera3d : Camera3D
 		ApplyLookAt();
 	}
 
+	// The HUD can consume the release after a drag starts over the planet.
+	public override void _Input(InputEvent @event)
+	{
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false })
+			_isDragging = false;
+	}
+
 	public override void _UnhandledInput(InputEvent @event)
 	{
 		if (@event is InputEventMouseButton mouseButton)
