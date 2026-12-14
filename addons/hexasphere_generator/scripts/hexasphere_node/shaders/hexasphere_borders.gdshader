@@ -1,36 +1,30 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix;
+render_mode unshaded, cull_disabled;
+#include "res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/tile_uv.gdshaderinc"
 
 uniform sampler2D tile_colors;
 uniform int tile_count;
 uniform int tex_width;
-
-uniform int selected_idx = -1;
-uniform vec4 selected_color = vec4(1.0, 0.68, 0.0, 1.0);
-
+uniform int selected_idx;
 uniform vec4 border_color = vec4(0.0, 0.0, 0.0, 1.0);
-uniform float border_alpha = 1.0;
-
-uniform int hover_idx = -1;
-uniform vec4 hover_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 void vertex() {
-	int idx_a = int(round(UV2.x));
-	int idx_b = int(round(UV2.y));
+	int idxA = int(round(UV2.x));
+	int idxB = int(round(UV2.y));
 
-	bool is_hovered = idx_a == hover_idx || idx_b == hover_idx;
-	bool is_selected = idx_a == selected_idx || idx_b == selected_idx;
+	// Use idxA for tile color lookup (same as before)
+	vec2 uv = tile_uv(idxA, tex_width, tile_count);
+	vec4 tileColor = texture(tile_colors, uv);
 
-	if (is_selected) {
-		COLOR = selected_color;
-	} else if (is_hovered) {
-		COLOR = hover_color;
+	bool isSelected = (idxA == selected_idx) || (idxB >= 0 && idxB == selected_idx);
+
+	if (isSelected) {
+		COLOR = vec4(1.0, 1.0, 1.0, 1.0);
 	} else {
-		COLOR = vec4(border_color.rgb, border_color.a * border_alpha);
+		COLOR = border_color;
 	}
 }
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a;
 }
