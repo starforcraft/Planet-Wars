@@ -4,6 +4,7 @@ using Godot;
 public partial class WrapCamera3d : Camera3D
 {
 	[Export] public float MouseRotateSpeed = 0.005f;
+	[Export(PropertyHint.Range, "0.01,1,0.01")] public float CloseOrbitSpeedFactor = 0.15f;
 	[Export] public float ZoomSpeed = 1.0f;
 
 	[Export] public float MinZoom = 1.0f;
@@ -73,8 +74,9 @@ public partial class WrapCamera3d : Camera3D
 			float horizontalSign = InvertHorizontal ? 1.0f : -1.0f;
 			float verticalSign = InvertVertical ? 1.0f : -1.0f;
 
-			float yaw = motion.Relative.X * MouseRotateSpeed * horizontalSign;
-			float pitch = motion.Relative.Y * MouseRotateSpeed * verticalSign;
+			float speed = GetOrbitSpeed(pos.Length());
+			float yaw = motion.Relative.X * speed * horizontalSign;
+			float pitch = motion.Relative.Y * speed * verticalSign;
 
 			// Horizontal orbit around world up.
 			pos = pos.Rotated(Vector3.Up, yaw);
@@ -90,6 +92,17 @@ public partial class WrapCamera3d : Camera3D
 			Position = pos;
 			ApplyLookAt();
 		}
+	}
+
+	private float GetOrbitSpeed(float distance)
+	{
+		// Blend back to normal speed one planet radius above the surface.
+		float fullSpeedDistance = Hexasphere != null ? 2f * Hexasphere.PlanetRadius : MaxZoom;
+		if (fullSpeedDistance <= MinZoom)
+			return MouseRotateSpeed;
+
+		float zoom = Mathf.SmoothStep(MinZoom, fullSpeedDistance, distance);
+		return MouseRotateSpeed * Mathf.Lerp(CloseOrbitSpeedFactor, 1f, zoom);
 	}
 
 	private void SetDistance(float distance)
