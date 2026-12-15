@@ -31,6 +31,54 @@ public partial class Planet
 
     public int[] GetPlacementTileNeighbors(int tileIndex) => GetTileNeighbors(tileIndex);
 
+    private int[] _beltTiles;
+
+    // The generator already cached the normalized tile centers. Avoid thousands
+    // of native calls each time the player moves the trench preview.
+    internal ReadOnlySpan<int> GetBeltFootprint(Basis orientation)
+    {
+        Vector3 axis = orientation.Z.Normalized();
+        Vector3 hub = orientation.Y.Normalized();
+        // Include tiles whose edges reach into the armor, even at the poles.
+        float margin = 2.5f / Mathf.Sqrt(TileCount);
+        float belt = Mathf.Sin(EclipseLaser.HalfWidth + margin);
+        float cap = Mathf.Cos(EclipseLaser.HubRadius + margin);
+        // Reuse scratch space while hovering. Only a committed building needs
+        // to retain its own copy of the full route.
+        if (_beltTiles == null || _beltTiles.Length < _tileDirs.Length)
+            _beltTiles = new int[_tileDirs.Length];
+        int count = 0;
+        for (int i = 0; i < _tileDirs.Length; i++)
+        {
+            Vector3 direction = _tileDirs[i];
+            if (Mathf.Abs(direction.Dot(axis)) <= belt || direction.Dot(hub) >= cap)
+                _beltTiles[count++] = i;
+        }
+        return _beltTiles.AsSpan(0, count);
+    }
+
+    internal void SetBeltExcavation(Basis? orientation)
+    {
+        // Deform the terrain and its grid together, keeping the logical tiles
+        // intact for picking and restoring the original surface on removal.
+        var axis = Vector4.Zero;
+        var hub = Vector4.Zero;
+        if (orientation is Basis basis)
+        {
+            Vector3 z = basis.Z.Normalized();
+            Vector3 y = basis.Y.Normalized();
+            axis = new Vector4(z.X, z.Y, z.Z, Mathf.Sin(EclipseLaser.HalfWidth - 0.006f));
+            hub = new Vector4(y.X, y.Y, y.Z, Mathf.Cos(EclipseLaser.HubRadius - 0.009f));
+        }
+
+        foreach (Node child in VisualController.GetChildren())
+        {
+            if (child is not MeshInstance3D { MaterialOverride: ShaderMaterial material }) continue;
+            material.SetShaderParameter("trench_plane", axis);
+            material.SetShaderParameter("trench_hub", hub);
+        }
+    }
+
     // The building must snap to the center of the rendered hex/pentagon, not the mouse hit
     // and not the generator's logical center. The generated mesh renders each tile as a
     // triangle fan from points[0], so this computes the same fan's area-weighted centroid.

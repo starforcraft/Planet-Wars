@@ -19,6 +19,7 @@ public partial class PlanetPlacementController : Node
     [Export] public Color OccupiedFootprintColor { get; set; } = new Color(1f, 0.58f, 0.12f);
     [Export] public float FootprintBorderLift { get; set; } = 0.006f;
 
+    public bool HasPlanetBelt { get; private set; }
     public int BuildingCount { get; private set; }
     public event Action<int> BuildingCountChanged;
     public event Action<int, bool> PreviewChanged;
@@ -86,7 +87,9 @@ public partial class PlanetPlacementController : Node
     {
         if (ActiveBuilding == null) return;
         _clockwiseSteps = Mathf.PosMod(_clockwiseSteps + clockwiseSteps, 6);
-        if (_previewTile >= 0)
+        if (ActiveBuilding.EncirclesPlanet)
+            RefreshFootprintPreview(_previewTile);
+        else if (_previewTile >= 0)
             _ghost.Transform = CreatePlanetSurfaceTransform(_previewTile, ActiveBuilding);
     }
 
@@ -109,6 +112,7 @@ public partial class PlanetPlacementController : Node
         Transform3D view = _planet.GlobalTransform.AffineInverse() * camera.GetCameraTransform();
         if (!_pickPending && view == _lastView && mouse == _lastMouse && size == _lastSize)
             return;
+        bool viewChanged = view != _lastView;
         _pickPending = false;
         _lastView = view;
         _lastMouse = mouse;
@@ -121,9 +125,9 @@ public partial class PlanetPlacementController : Node
             tile = _planet.FindTileByDirection(hit - _planet.GlobalPosition);
         }
 
-        if (tile != _previewTile)
+        if (tile != _previewTile || (viewChanged && ActiveBuilding.EncirclesPlanet))
             RefreshFootprintPreview(tile);
-        else if (tile >= 0)
+        else if (tile >= 0 && viewChanged)
             _ghost.Transform = CreatePlanetSurfaceTransform(tile, ActiveBuilding);
     }
 
@@ -143,7 +147,10 @@ public partial class PlanetPlacementController : Node
         var ghost = CreateBuildingInstance(ActiveBuilding);
         ghost.Name = "BuildingPreview";
         ghost.ProcessMode = ProcessModeEnum.Disabled;
-        MakeTranslucent(ghost);
+        if (ghost is EclipseLaser laser)
+            laser.UsePreviewMaterial();
+        else
+            MakeTranslucent(ghost);
         _planet.AddChild(ghost);
         return ghost;
     }
@@ -171,12 +178,19 @@ public partial class PlanetPlacementController : Node
 
     public int[] GetFootprintForTile(int tileIndex, BuildingDefinition definition = null)
     {
-        definition ??= ActiveBuilding;
+        return GetPlacement(tileIndex, definition ?? ActiveBuilding, out _).ToArray();
+    }
 
-        if (!EnsureGridReady() || definition == null)
-            return Array.Empty<int>();
+    private ReadOnlySpan<int> GetPlacement(int tileIndex, BuildingDefinition definition, out Transform3D transform)
+    {
+        transform = Transform3D.Identity;
+        if (!EnsureGridReady() || definition == null || !_planet.IsValidPlacementTile(tileIndex))
+            return ReadOnlySpan<int>.Empty;
 
-        return _grid.GetFootprint(tileIndex, definition.FootprintRadius);
+        transform = CreatePlanetSurfaceTransform(tileIndex, definition);
+        return definition.EncirclesPlanet
+            ? _planet.GetBeltFootprint(transform.Basis)
+            : _grid.GetFootprint(tileIndex, definition.FootprintRadius);
     }
 
     public bool TryPlace(int anchorTile, BuildingDefinition definition, out PlacedBuilding placedBuilding)
@@ -184,10 +198,10 @@ public partial class PlanetPlacementController : Node
         placedBuilding = null;
         definition ??= ActiveBuilding;
 
-        if (!EnsureGridReady())
-            return false;
+        var tiles = GetPlacement(anchorTile, definition, out var localTransform);
+        if (tiles.IsEmpty) return false;
 
-        if (!_grid.CanPlace(anchorTile, definition, out int[] footprint, out string reason))
+        if (!_grid.CanPlace(tiles, out string reason))
         {
             if (LogFailedPlacement)
                 GD.Print($"Placement blocked on tile {anchorTile}: {reason}");
@@ -196,8 +210,8 @@ public partial class PlanetPlacementController : Node
             return false;
         }
 
+        int[] footprint = tiles.ToArray();
         Node3D instance = CreateBuildingInstance(definition);
-        Transform3D localTransform = CreatePlanetSurfaceTransform(anchorTile, definition);
         Node parent = _buildingParent ?? _planet.GetParent() ?? _planet;
 
         parent.AddChild(instance);
@@ -217,11 +231,19 @@ public partial class PlanetPlacementController : Node
             return false;
         }
 
-        // Parent the persistent marking to its building so removal clears both.
-        var marker = CreateOverlay("OccupiedFootprint", _occupiedMaterial ??= CreateMaterial(0));
-        marker.Mesh = BuildFootprintMesh(footprint, OccupiedFootprintColor, preview: false);
-        instance.AddChild(marker);
-        marker.Transform = localTransform.AffineInverse();
+        if (definition.EncirclesPlanet)
+        {
+            HasPlanetBelt = true;
+            _planet.SetBeltExcavation(localTransform.Basis);
+        }
+        else
+        {
+            // Parent the persistent marking to its building so removal clears both.
+            var marker = CreateOverlay("OccupiedFootprint", _occupiedMaterial ??= CreateMaterial(0));
+            marker.Mesh = BuildFootprintMesh(footprint, OccupiedFootprintColor, preview: false);
+            instance.AddChild(marker);
+            marker.Transform = localTransform.AffineInverse();
+        }
 
         BuildingCount++;
         BuildingCountChanged?.Invoke(BuildingCount);
@@ -246,6 +268,11 @@ public partial class PlanetPlacementController : Node
         bool freed = _grid.Free(building);
         if (freed)
         {
+            if (building.Definition.EncirclesPlanet)
+            {
+                HasPlanetBelt = false;
+                _planet.SetBeltExcavation(null);
+            }
             if (GodotObject.IsInstanceValid(building.Instance))
                 building.Instance.QueueFree();
             BuildingCount--;
@@ -298,7 +325,18 @@ public partial class PlanetPlacementController : Node
 
         bool selected = definition == ActiveBuilding;
         Vector3 front;
-        if (selected && _headingNormal != Vector3.Zero)
+        if (definition.EncirclesPlanet)
+        {
+            // Lay the belt horizontally across the view. A camera-facing heading
+            // would spin the entire route when the cursor crosses screen center.
+            var camera = GetViewport().GetCamera3D();
+            var viewUp = camera == null ? Vector3.Up :
+                (_planet.GlobalTransform.AffineInverse() * camera.GetCameraTransform()).Basis.Y;
+            front = (-viewUp).Slide(normal).Normalized();
+            if (front.LengthSquared() < 0.000001f)
+                front = CameraFacingFront(center, normal);
+        }
+        else if (selected && _headingNormal != Vector3.Zero)
         {
             // Carry the chosen heading along the shortest arc, without accumulating drag drift.
             front = new Quaternion(_headingNormal, normal) * _headingFront;
@@ -317,6 +355,9 @@ public partial class PlanetPlacementController : Node
         var basis = new Basis(right, normal, right.Cross(normal));
         int steps = selected ? _clockwiseSteps : 0;
         float yaw = Mathf.DegToRad(definition.YawDegrees - steps * 60f);
+        if (definition.EncirclesPlanet)
+            return new Transform3D(basis.Rotated(normal, yaw).Scaled(Vector3.One * _planet.PlanetRadius), Vector3.Zero);
+
         float scale = Mathf.Max(0.001f, definition.ModelScale);
         return new Transform3D(basis.Rotated(normal, yaw).Scaled(Vector3.One * scale), localPosition);
     }
@@ -342,24 +383,25 @@ public partial class PlanetPlacementController : Node
 
     private void RefreshFootprintPreview(int anchorTile)
     {
-        if (ActiveBuilding == null || !EnsureGridReady() || !_planet.IsValidPlacementTile(anchorTile))
+        var footprint = GetPlacement(anchorTile, ActiveBuilding, out var transform);
+        if (footprint.IsEmpty)
         {
             ClearFootprintPreview();
             return;
         }
 
-        bool canPlace = _grid.CanPlace(anchorTile, ActiveBuilding, out int[] footprint, out _);
-        if (footprint.Length == 0)
-        {
-            ClearFootprintPreview();
-            return;
-        }
-
+        bool canPlace = _grid.CanPlace(footprint, out _);
         _previewTile = anchorTile;
         _ghost ??= CreateGhost();
-        _ghost.Transform = CreatePlanetSurfaceTransform(anchorTile, ActiveBuilding);
+        _ghost.Transform = transform;
         _ghost.Show();
         PreviewChanged?.Invoke(footprint.Length, canPlace);
+        if (_ghost is EclipseLaser laser)
+        {
+            // The preview mesh covers the entire route in one draw call.
+            laser.SetPreviewColor(canPlace ? AvailableFootprintColor : BlockedFootprintColor);
+            return;
+        }
         if (!ShowFootprintHover) return;
 
         if (_footprintPreview == null)
@@ -391,7 +433,7 @@ public partial class PlanetPlacementController : Node
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
     };
 
-    private ArrayMesh BuildFootprintMesh(int[] footprint, Color outline, bool preview)
+    private ArrayMesh BuildFootprintMesh(ReadOnlySpan<int> footprint, Color outline, bool preview)
     {
         // One surface per footprint. Inset rings keep shared edges readable at close zoom.
         var vertices = new List<Vector3>(footprint.Length * 54);

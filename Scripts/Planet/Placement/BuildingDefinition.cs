@@ -17,6 +17,9 @@ public partial class BuildingDefinition : Resource
     [Export(PropertyHint.Range, "0,4,1")]
     public int FootprintRadius { get; set; } = 0;
 
+    // A planetary trench uses a great circle and a hub instead of local tile rings.
+    [Export] public bool EncirclesPlanet { get; set; }
+
     // Distance above the generated sphere surface, in local planet units.
     [Export] public float SurfaceOffset { get; set; } = 0.35f;
 

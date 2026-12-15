@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Buildings/Eclipse/EclipseLaser.cs" id="1"]
+[ext_resource type="Shader" path="res://Buildings/Eclipse/armor.gdshader" id="2"]
+[ext_resource type="Shader" path="res://Buildings/Eclipse/corona.gdshader" id="3"]
+[ext_resource type="Shader" path="res://Buildings/Eclipse/preview.gdshader" id="4"]
+
+[sub_resource type="ShaderMaterial" id="Armor"]
+shader = ExtResource("2")
+
+[sub_resource type="ShaderMaterial" id="Corona"]
+shader = ExtResource("3")
+
+[sub_resource type="QuadMesh" id="Glow"]
+material = SubResource("Corona")
+size = Vector2(0.56, 0.39)
+
+[node name="EclipseLaser" type="MeshInstance3D"]
+material_override = SubResource("Armor")
+cast_shadow = 0
+script = ExtResource("1")
+PreviewShader = ExtResource("4")
+
+[node name="Corona" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1.028, 0)
+cast_shadow = 0
+mesh = SubResource("Glow")

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+#include "res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/surface_cut.gdshaderinc"
 
 uniform sampler2D tile_colors;
 uniform int tile_count;
@@ -8,6 +9,7 @@ uniform int selected_idx;
 uniform vec4 border_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 
 void vertex() {
+	VERTEX = cut_surface(VERTEX);
 	int idxA = int(round(UV2.x));
 	int idxB = int(round(UV2.y));
 

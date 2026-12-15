@@ -58,22 +58,9 @@ public sealed class PlanetPlacementGrid
         return ordered.ToArray();
     }
 
-    public bool CanPlace(
-        int anchorTile,
-        BuildingDefinition definition,
-        out int[] footprint,
-        out string reason)
+    public bool CanPlace(ReadOnlySpan<int> footprint, out string reason)
     {
-        footprint = Array.Empty<int>();
         reason = string.Empty;
-
-        if (definition == null)
-        {
-            reason = "No active building definition is assigned.";
-            return false;
-        }
-
-        footprint = GetFootprint(anchorTile, definition.FootprintRadius);
         if (footprint.Length == 0)
         {
             reason = "The selected tile is outside the placement grid.";

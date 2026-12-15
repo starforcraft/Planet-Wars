@@ -25,6 +25,7 @@ public partial class PlanetHud : Control
     private PanelContainer _picker;
     private PanelContainer _placementBar;
     private Button _build;
+    private Button _beltCard;
 
     public override void _Ready()
     {
@@ -37,7 +38,11 @@ public partial class PlanetHud : Control
         CreateCommands();
         CreatePicker();
         if (Placement != null)
+        {
             Placement.PreviewChanged += UpdateFeedback;
+            Placement.BuildingCountChanged += UpdateBeltCard;
+            UpdateBeltCard(Placement.BuildingCount);
+        }
         else
             _build.Disabled = true;
     }
@@ -46,6 +51,18 @@ public partial class PlanetHud : Control
     {
         if (Placement == null) return;
         Placement.PreviewChanged -= UpdateFeedback;
+        Placement.BuildingCountChanged -= UpdateBeltCard;
+    }
+
+    private void UpdateBeltCard(int count)
+    {
+        if (_beltCard == null) return;
+        _beltCard.Disabled = Placement.HasPlanetBelt;
+        _beltCard.Modulate = _beltCard.Disabled ? new Color("8893a4") : Colors.White;
+        _beltCard.TooltipText = _beltCard.Disabled ? "Already built on this planet" :
+            "Carves a trench around the entire planet. Rotate to avoid buildings.";
+        if (_beltCard.Disabled && Placement.ActiveBuilding?.EncirclesPlanet == true)
+            Select(null);
     }
 
     public override void _Input(InputEvent input)
@@ -78,6 +95,7 @@ public partial class PlanetHud : Control
 
     private void Select(BuildingDefinition building)
     {
+        if (building?.EncirclesPlanet == true && Placement.HasPlanetBelt) return;
         _picker.Hide();
         _placementBar.Visible = building != null;
         _selectedName.Text = building?.DisplayName ?? "";
@@ -90,6 +108,7 @@ public partial class PlanetHud : Control
         _feedback.Text = tiles switch
         {
             0 => "Choose a tile",
+            _ when !valid && Placement.ActiveBuilding.EncirclesPlanet => "Route blocked",
             _ when !valid => "Space occupied",
             _ => "Click to place"
         };
@@ -180,7 +199,7 @@ public partial class PlanetHud : Control
         close.Pressed += () => Select(null);
         close.TooltipText = "Close";
 
-        var cards = Add(content, new GridContainer { Columns = 3 });
+        var cards = Add(content, new GridContainer { Columns = 4 });
         cards.AddThemeConstantOverride("h_separation", 8);
         cards.AddThemeConstantOverride("v_separation", 8);
         for (int i = 0; i < Catalog.Length; i++)
@@ -196,6 +215,7 @@ public partial class PlanetHud : Control
             CustomMinimumSize = new Vector2(136, 124),
             MouseDefaultCursorShape = CursorShape.PointingHand
         });
+        if (building.EncirclesPlanet) _beltCard = card;
         card.AddThemeStyleboxOverride("normal", Box(new Color("172b41"), Border, 10));
         card.AddThemeStyleboxOverride("hover", Box(new Color("1b4051"), Mint, 10));
         card.AddThemeStyleboxOverride("pressed", Box(new Color("125259"), Mint, 10));

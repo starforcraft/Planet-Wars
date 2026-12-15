@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+#include "res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/surface_cut.gdshaderinc"
 #include "res://addons/hexasphere_generator/scripts/hexasphere_node/shaders/tile_uv.gdshaderinc"
 uniform sampler2D tile_colors : source_color, filter_nearest, repeat_disable;
 uniform int tile_count;
@@ -14,6 +15,7 @@ uniform vec4 horizon_tint : source_color = vec4(0.44, 0.77, 1.0, 0.62);
 uniform bool is_emissive = false;
 
 void vertex() {
+	VERTEX = cut_surface(VERTEX);
 	int idx = int(round(UV2.x));
 
 	vec2 uv = tile_uv(idx, tex_width, tile_count);
